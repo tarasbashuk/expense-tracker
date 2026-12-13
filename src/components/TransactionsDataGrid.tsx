@@ -1,4 +1,5 @@
 'use client';
+import SurpriseMarker from '@/components/SurpriseMarker';
 import RecurringPaymentLabel from '@/components/RecurringPaymentLabel';
 import { RepeatIcon } from '@/components/shared/icons';
 import TagBadges from './tags/TagBadges';
@@ -129,6 +130,12 @@ const TransactionsDataGrid: FC<TransactionsDataGridProps> = ({
         renderCell: ({ row }) => (
           <Box sx={{ py: 1, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
             {row.text}
+            {row.hiddenUntil && (
+              <>
+                {' '}
+                <SurpriseMarker />
+              </>
+            )}
             <TagBadges tags={row.tags} />
           </Box>
         ),

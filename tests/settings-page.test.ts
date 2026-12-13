@@ -8,9 +8,15 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import SettingsPage from '@/app/settings/page';
 import { SettingsProvider } from '@/context/SettingsContexts';
 import { DEFAULT_SETTINGS } from '@/constants/constants';
+import { transaction } from './fixtures';
 import { messages } from '@/locales';
 
 const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
+  confirm: vi.fn(),
+  load: vi.fn(),
+  lock: vi.fn(),
+  remove: vi.fn(),
   update: vi.fn(),
   saveTag: vi.fn(),
   refresh: vi.fn(),
@@ -20,6 +26,27 @@ const mocks = vi.hoisted(() => ({
 }));
 
 // Keep server-only Prisma and Clerk dependencies out of component tests.
+vi.mock('@/app/actions/quickTransactionTemplates', () => ({
+  saveQuickTransactionTemplate: vi.fn(),
+}));
+
+vi.mock('@/app/actions/addUpdateTransaction', () => ({
+  addUpdateTransaction: vi.fn(),
+}));
+
+vi.mock('@/context/CurrenciesContext', () => ({
+  useCurrencies: () => ({ currencies: {} }),
+}));
+
+vi.mock('@/app/actions/surpriseAccess', () => ({
+  requestSurpriseCode: mocks.request,
+  confirmSurpriseCode: mocks.confirm,
+  getSurprises: mocks.load,
+  closeSurpriseAccess: mocks.lock,
+}));
+
+vi.mock('@/app/actions/deleteTransaction', () => ({ default: mocks.remove }));
+
 vi.mock('@/app/actions/customCategories', () => ({
   getCustomCategories: vi.fn().mockResolvedValue({ categories: [] }),
   saveCustomCategory: vi.fn(),
@@ -179,4 +206,77 @@ test('empty tag preview offers creation; a settings save error keeps the draft',
     expect(mocks.error).toHaveBeenCalledWith('Database error'),
   );
   expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe('77');
+});
+
+test('private details appear only after verification and closing discards access', async () => {
+  const user = userEvent.setup();
+  mocks.request.mockResolvedValue({});
+  mocks.confirm.mockResolvedValue({
+    token: 'grant',
+    expiresAt: Date.now() + 300000,
+  });
+  const pending = Promise.withResolvers<{
+    transactions: ReturnType<typeof transaction>[];
+  }>();
+  mocks.load.mockReturnValue(pending.promise);
+  mocks.lock.mockResolvedValue(undefined);
+  show();
+
+  await user.click(screen.getByRole('button', { name: /Hidden transactions/ }));
+
+  expect(mocks.request).not.toHaveBeenCalled();
+  expect(mocks.load).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: 'Send code' }));
+  await user.type(await screen.findByLabelText('Email code'), '012345');
+
+  expect(mocks.load).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: 'Unlock' }));
+
+  expect(
+    await screen.findByRole('status', { name: 'Loading transactions' }),
+  ).toBeTruthy();
+
+  pending.resolve({
+    transactions: [
+      transaction({ hiddenUntil: new Date(Date.now() + 86400000) }),
+    ],
+  });
+
+  expect(await screen.findByText('Groceries')).toBeTruthy();
+  expect(
+    screen.queryByRole('status', { name: 'Loading transactions' }),
+  ).toBeNull();
+  expect(screen.getByText(/Reveal on/)).toBeTruthy();
+  expect(mocks.confirm).toHaveBeenCalledWith('012345');
+  expect(mocks.load).toHaveBeenCalledWith('grant');
+
+  await user.click(screen.getByRole('button', { name: 'Transaction actions' }));
+
+  expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+
+  await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+
+  expect(await screen.findByText('Edit transaction')).toBeTruthy();
+  expect(screen.getByRole('group', { name: /Reveal on/ })).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Close' }));
+
+  expect(await screen.findByText('Groceries')).toBeTruthy();
+  expect(mocks.confirm).toHaveBeenCalledOnce();
+
+  await user.click(screen.getByRole('button', { name: 'Transaction actions' }));
+
+  expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+
+  expect(mocks.remove).not.toHaveBeenCalled();
+  expect(screen.getByText(/Delete this transaction/)).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Lock now' }));
+
+  expect(mocks.lock).toHaveBeenCalledWith('grant');
+  expect(screen.queryByText('Groceries')).toBeNull();
 });

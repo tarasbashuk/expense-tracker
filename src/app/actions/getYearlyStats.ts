@@ -2,7 +2,7 @@
 
 import { getMonth } from 'date-fns';
 import { TransactionType } from '@prisma/client';
-import getTransactions from './getTransactions';
+import readTransactions from '@/lib/readTransactions';
 import { dateKeyFromLocalDate } from '@/lib/dateRange';
 
 export type YearlyStatsData = {
@@ -22,10 +22,11 @@ export async function getYearlyStats(
   try {
     const startDate = dateKeyFromLocalDate(new Date(year, 0, 1));
     const endDate = dateKeyFromLocalDate(new Date(year, 12, 0));
-    const { transactions = [], error } = await getTransactions(
+    const { transactions = [], error } = await readTransactions(
       startDate,
       endDate,
       true,
+      'totals',
     );
 
     if (error) {

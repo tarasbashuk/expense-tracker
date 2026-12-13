@@ -1,10 +1,11 @@
 'use client';
 
+import SurpriseMarker from '@/components/SurpriseMarker';
 import RecurringPaymentLabel from '@/components/RecurringPaymentLabel';
 import TagBadges from '../tags/TagBadges';
 import { Box, ButtonBase, ListItem, Tooltip, Typography } from '@mui/material';
 import { Transaction } from '@/lib/tags';
-import { Repeat2 } from 'lucide-react';
+import { RepeatIcon } from '@/components/shared/icons';
 import { useIntl } from 'react-intl';
 import TransactionActionsMenu from '../TransactionActionsMenu';
 import { useSettings } from '@/context/SettingsContexts';
@@ -114,6 +115,7 @@ export default function MobileTransactionItem({
             >
               {text}
             </Typography>
+            {transaction.hiddenUntil && <SurpriseMarker size={16} />}
             {isRecurring && (
               <Tooltip title={`${recurringLabel} (${recurringDetails})`} arrow>
                 <Box
@@ -125,7 +127,7 @@ export default function MobileTransactionItem({
                     display: 'inline-flex',
                   }}
                 >
-                  <Repeat2 size={16} aria-hidden="true" />
+                  <RepeatIcon sx={{ fontSize: 16 }} />
                 </Box>
               </Tooltip>
             )}

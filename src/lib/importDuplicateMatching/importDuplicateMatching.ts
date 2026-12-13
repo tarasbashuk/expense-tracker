@@ -1,3 +1,4 @@
+import { visibleTransactions } from '@/lib/surprises';
 import {
   Currency,
   Language,
@@ -347,6 +348,7 @@ export const getExistingTransactionsForImport = async (
   return db.transaction.findMany({
     where: {
       userId,
+      ...visibleTransactions(),
       date: {
         gte: startDate,
         lte: endDate,

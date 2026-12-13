@@ -21,6 +21,7 @@ import SaveTransactionTemplate from './SaveTransactionTemplate';
 
 interface Props {
   transaction: Transaction;
+  allowTemplate?: boolean;
   categoryButton?: boolean;
   stretchCategoryButton?: boolean;
   onEdit: () => void;
@@ -30,6 +31,7 @@ interface Props {
 
 export default function TransactionActionsMenu({
   transaction,
+  allowTemplate = true,
   categoryButton = false,
   stretchCategoryButton = false,
   onEdit,
@@ -175,17 +177,19 @@ export default function TransactionActionsMenu({
             </ListItemText>
           </MenuItem>
         )}
-        <MenuItem onClick={() => runAction(() => setTemplateOpen(true))}>
-          <ListItemIcon>
-            <BookmarkPlus size={20} />
-          </ListItemIcon>
-          <ListItemText>
-            {formatMessage({
-              id: 'template.fromTransaction',
-              defaultMessage: 'Save as shortcut',
-            })}
-          </ListItemText>
-        </MenuItem>
+        {allowTemplate && (
+          <MenuItem onClick={() => runAction(() => setTemplateOpen(true))}>
+            <ListItemIcon>
+              <BookmarkPlus size={20} />
+            </ListItemIcon>
+            <ListItemText>
+              {formatMessage({
+                id: 'template.fromTransaction',
+                defaultMessage: 'Save as shortcut',
+              })}
+            </ListItemText>
+          </MenuItem>
+        )}
         <Divider />
         <MenuItem
           className="transaction-delete"

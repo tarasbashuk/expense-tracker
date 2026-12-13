@@ -1,4 +1,5 @@
 'use client';
+import SurpriseMarker from '@/components/SurpriseMarker';
 import RecurringPaymentLabel from '@/components/RecurringPaymentLabel';
 import { RepeatIcon } from '@/components/shared/icons';
 import TagBadges from './tags/TagBadges';
@@ -31,6 +32,7 @@ import MobileTransactionItem, {
 
 interface Props {
   transaction: Transaction;
+  privateView?: boolean;
   mobileGrouped?: boolean;
   tags?: TransactionTagLabels;
   /* eslint-disable no-unused-vars*/
@@ -42,6 +44,7 @@ interface Props {
 
 const TransactionItem: FC<Props> = ({
   transaction,
+  privateView = false,
   mobileGrouped = false,
   tags,
   handleEdit,
@@ -50,7 +53,7 @@ const TransactionItem: FC<Props> = ({
 }) => {
   // TODO: pass as prop
   const { settings } = useSettings();
-  const { locale } = useIntl();
+  const { locale, formatMessage, formatDate: formatRevealDate } = useIntl();
   const {
     id,
     date,
@@ -130,6 +133,7 @@ const TransactionItem: FC<Props> = ({
               >
                 {text}
               </Typography>
+              {transaction.hiddenUntil && <SurpriseMarker />}
               {isRecurring && (
                 <Tooltip title={recurringTooltip} arrow>
                   <RepeatIcon
@@ -147,6 +151,19 @@ const TransactionItem: FC<Props> = ({
           secondary={
             <>
               {formattedDate}
+              {privateView && transaction.hiddenUntil && (
+                <Typography
+                  component="span"
+                  variant="caption"
+                  sx={{ display: 'block' }}
+                >
+                  {formatMessage({ id: 'surprise.date' })}{' '}
+                  {formatRevealDate(transaction.hiddenUntil, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </Typography>
+              )}
               <RecurringPaymentLabel transaction={transaction} />
               <TagBadges tags={transaction.tags} />
             </>
@@ -180,6 +197,7 @@ const TransactionItem: FC<Props> = ({
         </Box>
         <TransactionActionsMenu
           transaction={transaction}
+          allowTemplate={!privateView}
           onEdit={() => handleEdit(id)}
           onCopy={handleCopy ? () => handleCopy(id) : undefined}
           onDelete={() => handleDelete(id)}

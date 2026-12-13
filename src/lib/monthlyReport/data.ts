@@ -1,3 +1,4 @@
+import { isVisible } from '@/lib/surprises';
 import Decimal from 'decimal.js';
 import { Transaction, TransactionType } from '@prisma/client';
 import { decrypt, decryptFloat } from '../crypto';
@@ -76,9 +77,10 @@ const percentChange = (current: Decimal, previous: Decimal) =>
 export const summarizeMonth = (transactions: Transaction[]) => {
   const expenses = transactions.filter(isExpense);
   const incomes = transactions.filter(isIncome);
+  const visibleExpenses = expenses.filter(isVisible);
   const expenseTotal = sum(expenses);
   const categories = new Map<string, { total: Decimal; count: number }>();
-  for (const t of expenses) {
+  for (const t of visibleExpenses) {
     const entry = categories.get(t.category) || {
       total: new Decimal(0),
       count: 0,
@@ -93,9 +95,9 @@ export const summarizeMonth = (transactions: Transaction[]) => {
     totalExpenses: money(expenseTotal),
     totalIncomes: money(sum(incomes)),
     totalDonations: money(
-      sum(expenses.filter((t) => t.category === 'donations')),
+      sum(visibleExpenses.filter((t) => t.category === 'donations')),
     ),
-    topExpenses: [...expenses]
+    topExpenses: [...visibleExpenses]
       .sort((a, b) => b.amountDefaultCurrency - a.amountDefaultCurrency)
       .slice(0, 5),
     categories: Array.from(categories, ([category, entry]) => ({
@@ -161,7 +163,7 @@ export const buildAnalysisInput = (
       }),
     },
     // Only report-local references and fields needed for analysis leave the app.
-    transactions: transactions.map((t, index) => ({
+    transactions: transactions.filter(isVisible).map((t, index) => ({
       ref: index + 1,
       description: t.text,
       date: t.date.toISOString().slice(0, 10),

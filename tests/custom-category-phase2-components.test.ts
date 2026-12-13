@@ -89,7 +89,20 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn() } }));
 
-vi.mock('@mui/x-date-pickers', () => ({ DatePicker: () => null }));
+vi.mock('@mui/x-date-pickers', () => ({
+  DatePicker: ({
+    label,
+    slotProps,
+  }: {
+    label: string;
+    slotProps?: { textField?: { required?: boolean } };
+  }) =>
+    createElement('input', {
+      type: 'date',
+      'aria-label': label,
+      required: slotProps?.textField?.required,
+    }),
+}));
 
 const template = {
   id: 'template',
@@ -148,6 +161,7 @@ function TransactionForm({
 }) {
   const [isLastDayOfMonth, setIsLastDayOfMonth] = useState(false);
   const [category, setCategory] = useState('custom:one');
+  const [revealDate, setRevealDate] = useState<Date | null>();
   const [recurring, setRecurring] = useState(initialRecurring);
   const [type, setType] = useState<TransactionType>('Expense');
 
@@ -167,6 +181,8 @@ function TransactionForm({
     isBaseAmountShown: false,
     isCreditTransaction: false,
     creditCardTrackingEnabled: false,
+    revealDate,
+    onRevealChange: setRevealDate,
     isRecurring: recurring,
     isLastDayOfMonth,
     onLastDayOfMonthChange: setIsLastDayOfMonth,
@@ -193,7 +209,7 @@ test('a custom category remains selected when enabling monthly recurrence', asyn
   const user = userEvent.setup();
   show(createElement(TransactionForm));
 
-  await user.click(screen.getByRole('button', { name: /Tags and recurrence/ }));
+  await user.click(screen.getByRole('button', { name: /More options/ }));
   await user.click(screen.getByRole('switch', { name: 'Recurring (monthly)' }));
   await user.click(screen.getByRole('button', { name: 'Add transaction' }));
 
@@ -430,4 +446,24 @@ test('a final installment does not promise another payment', () => {
     screen.getByText('This is the final payment under the selected terms.'),
   ).toBeTruthy();
   expect(screen.queryByText(/Next payment:/)).toBeNull();
+});
+
+test('surprises require a reveal date and disable recurrence until switched off', async () => {
+  const user = userEvent.setup();
+  show(createElement(TransactionForm));
+
+  await user.click(screen.getByRole('button', { name: /More options/ }));
+  const surprise = screen.getByRole('switch', { name: /Surprise/ });
+  const monthly = screen.getByRole('switch', { name: 'Recurring (monthly)' });
+
+  await user.click(surprise);
+
+  expect(monthly).toHaveProperty('disabled', true);
+  expect(screen.getByText(/Details stay hidden/)).toBeTruthy();
+  expect(screen.getByLabelText('Reveal on')).toHaveProperty('required', true);
+
+  await user.click(surprise);
+
+  expect(monthly).toHaveProperty('disabled', false);
+  expect(screen.queryByText(/Details stay hidden/)).toBeNull();
 });

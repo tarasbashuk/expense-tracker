@@ -1,4 +1,5 @@
 'use server';
+import { transactionAccess } from '@/lib/surpriseAccess';
 import { validateTransactionCategory } from '@/lib/categoryOwnership';
 import { ownedTagConnections } from '@/lib/tagOwnership';
 import { revalidatePath } from 'next/cache';
@@ -12,6 +13,7 @@ import { prepareRecurringSeries } from '@/lib/recurringSeries';
 import { isCreditCardCategory } from '@/constants/constants';
 
 interface TransactionResult {
+  hidden?: boolean;
   data?: Transaction;
   error?: string;
 }
@@ -21,12 +23,29 @@ export async function addUpdateTransaction(
   isDefaultAmountRequired: boolean,
   transactionId?: string,
 ): Promise<TransactionResult> {
+  const accessToken = formData.accessToken;
+  const hiddenUntil = formData.hiddenUntil;
+
+  if (accessToken !== undefined && (!transactionId || !hiddenUntil)) {
+    return { error: 'surprise.invalid' };
+  }
+
+  if (
+    hiddenUntil !== undefined &&
+    (!(hiddenUntil instanceof Date) ||
+      !(hiddenUntil.getTime() > Date.now()) ||
+      formData.isRecurring)
+  ) {
+    return { error: 'surprise.invalid' };
+  }
+
   const tagIds = formData.tagIds;
   const isLastDayOfMonth = formData.isLastDayOfMonth;
   const recurrenceEndMode = formData.recurrenceEndMode;
   const recurringPaymentCount = formData.recurringPaymentCount;
   // Accept only editable scalar fields; never trust client-supplied relations or ownership.
   formData = {
+    hiddenUntil,
     text: formData.text,
     date: formData.date,
     amount: formData.amount,
@@ -90,14 +109,18 @@ export async function addUpdateTransaction(
     return { error: 'User settings not found' };
   }
 
+  const access = await transactionAccess(userId, accessToken);
+
   const existingTransaction = transactionId
     ? await db.transaction.findFirst({
-        where: { id: transactionId, userId },
+        where: { id: transactionId, userId, ...access },
       })
     : null;
 
   if (transactionId && !existingTransaction) {
-    return { error: 'Transaction not found' };
+    return {
+      error: accessToken ? 'surprise.expired' : 'Transaction not found',
+    };
   }
 
   formData.isCreditTransaction = settings.creditCardTrackingEnabled
@@ -145,11 +168,20 @@ export async function addUpdateTransaction(
         // Read series state inside the same serializable transaction as its updates.
         const current = transactionId
           ? await tx.transaction.findFirst({
-              where: { id: transactionId, userId },
+              where: { id: transactionId, userId, ...access },
             })
           : null;
 
         if (transactionId && !current) throw new Error('Transaction not found');
+
+        if (
+          hiddenUntil &&
+          (current?.recurringSeriesId ||
+            current?.isRecurring ||
+            current?.CCExpenseTransactionId)
+        ) {
+          throw new Error('surprise.invalid');
+        }
 
         const recurrence = await prepareRecurringSeries(
           tx,
@@ -171,6 +203,7 @@ export async function addUpdateTransaction(
             where: {
               id: transactionId,
               userId,
+              ...access,
             },
             data: {
               ...formData,
@@ -203,6 +236,7 @@ export async function addUpdateTransaction(
                   userId,
                 },
                 data: {
+                  hiddenUntil,
                   currency: formData.currency,
                   amount: formData.amount,
                   date: formData.date,
@@ -273,6 +307,8 @@ export async function addUpdateTransaction(
 
     revalidatePath('/');
 
+    if (hiddenUntil) return { hidden: true };
+
     return {
       data:
         shouldEncrypt && encryptKey
@@ -293,7 +329,8 @@ export async function addUpdateTransaction(
     return {
       error:
         error instanceof Error &&
-        (error.message.startsWith('tags.') ||
+        (error.message.startsWith('surprise.') ||
+          error.message.startsWith('tags.') ||
           error.message.startsWith('customCategories.') ||
           error.message.startsWith('recurrence.'))
           ? error.message

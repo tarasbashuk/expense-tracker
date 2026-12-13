@@ -14,6 +14,11 @@ import { DEFAULT_SETTINGS, isCreditCardCategory } from '@/constants/constants';
 import { ExpenseCategory } from '@/constants/types';
 import { transaction } from './fixtures';
 
+vi.mock('@/lib/readTransactions', () => ({
+  default: (...args: Parameters<typeof getTransactions>) =>
+    getTransactions(...args),
+}));
+
 vi.mock('@/app/actions/getTransactions', () => ({ default: vi.fn() }));
 vi.mock('@/app/actions/getSettings', () => ({
   default: vi.fn(async () => ({

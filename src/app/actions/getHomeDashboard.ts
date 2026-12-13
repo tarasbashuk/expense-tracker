@@ -1,5 +1,6 @@
 'use server';
 
+import { visibleTransactions } from '@/lib/surprises';
 import { currentUser } from '@clerk/nextjs/server';
 import { TransactionType } from '@prisma/client';
 import { Transaction } from '@/lib/tags';
@@ -80,6 +81,7 @@ export default async function getHomeDashboard(): Promise<{
         db.transaction.findMany({
           where: {
             userId,
+            ...visibleTransactions(),
             NOT: {
               OR: [
                 { category: IncomeCategory.CreditReceived },

@@ -159,7 +159,7 @@ test('collapsing preserves inputs and updates the Ukrainian summary', async () =
       createElement(Options),
     ),
   );
-  const heading = screen.getByRole('button', { name: /Теги та повторення/ });
+  const heading = screen.getByRole('button', { name: /Додатково/ });
 
   expect(heading.getAttribute('aria-expanded')).toBe('false');
   expect(screen.getByText('1 тег · Щомісяця')).toBeTruthy();
@@ -203,7 +203,7 @@ test.each([
         }),
       );
     const view = render(tree(tagCount));
-    const heading = screen.getByRole('button', { name: /Tags and recurrence/ });
+    const heading = screen.getByRole('button', { name: /More options/ });
 
     expect(heading.getAttribute('aria-expanded')).toBe(String(expanded));
 

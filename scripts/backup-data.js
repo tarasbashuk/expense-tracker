@@ -219,7 +219,7 @@ const restoreDates = (row) =>
   Object.fromEntries(
     Object.entries(row).map(([key, value]) => [
       key,
-      ['date', 'createdAt', 'updatedAt', 'recurringEndDate'].includes(key) &&
+      ['date', 'createdAt', 'updatedAt', 'recurringEndDate', 'hiddenUntil'].includes(key) &&
       value
         ? new Date(value)
         : value,

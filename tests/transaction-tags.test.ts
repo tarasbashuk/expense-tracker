@@ -208,7 +208,11 @@ test('unchecks all tags using an atomic set without changing financial fields', 
 
   expect(mocks.transaction.update).toHaveBeenCalledWith(
     expect.objectContaining({
-      where: { id: 'existing', userId: 'owner' },
+      where: {
+        id: 'existing',
+        userId: 'owner',
+        OR: [{ hiddenUntil: null }, { hiddenUntil: { lte: expect.any(Date) } }],
+      },
       data: expect.objectContaining({
         tags: { set: [] },
         amount: 10,
@@ -377,4 +381,34 @@ test('server persists the explicit month-end rule and derives its anchor from th
     dayOfMonth: 30,
     recurringEndDate: new Date(2026, 4, 31, 23, 59, 59, 999),
   });
+});
+
+test('a tagged surprise and its credit counterpart stay hidden together', async () => {
+  const hiddenUntil = new Date(Date.now() + 86400000);
+  mocks.settings.findUnique.mockResolvedValue({
+    creditCardTrackingEnabled: true,
+  });
+
+  const result = await addUpdateTransaction(
+    { ...input, hiddenUntil, isCreditTransaction: true },
+    false,
+  );
+
+  expect(result).toEqual({ hidden: true });
+  expect(mocks.transaction.create).toHaveBeenCalledTimes(2);
+
+  for (const [query] of mocks.transaction.create.mock.calls) {
+    expect(query.data.hiddenUntil).toEqual(hiddenUntil);
+  }
+});
+
+test.each([
+  { hiddenUntil: new Date(0) },
+  { hiddenUntil: new Date(NaN) },
+  { hiddenUntil: new Date(Date.now() + 86400000), isRecurring: true },
+])('rejects invalid surprises before writing', async (fields) => {
+  const result = await addUpdateTransaction({ ...input, ...fields }, false);
+
+  expect(result.error).toBe('surprise.invalid');
+  expect(mocks.atomic).not.toHaveBeenCalled();
 });

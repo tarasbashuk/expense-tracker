@@ -20,9 +20,23 @@ model User {
   customCategories          CustomCategory[]
   tags                      Tag[]
   settings                  Settings?
+  surpriseAccess            SurpriseAccess?
   transactions              Transaction[]
   merchantRules             MerchantCategoryRule[]
   quickTransactionTemplates QuickTransactionTemplate[]
+}
+
+model SurpriseAccess {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [clerkUserId], onDelete: Cascade)
+  sessionId    String
+  windowStart  DateTime
+  requestedAt  DateTime
+  requests     Int
+  attempts     Int
+  codeHash     String?
+  tokenHash    String?
+  expiresAt    DateTime
 }
 
 model Transaction {
@@ -38,6 +52,7 @@ model Transaction {
   updatedAt              DateTime        @updatedAt
   amountDefaultCurrency  Float
   date                   DateTime        @db.Date
+  hiddenUntil            DateTime?
   isCreditTransaction    Boolean?        @default(false)
   isRecurring            Boolean?        @default(false)
   recurringEndDate       DateTime?       @db.Date

@@ -349,3 +349,35 @@ test('editing a clamped February installment restores its original day and month
     new Date(2026, 2, 31, 23, 59, 59, 999),
   );
 });
+
+test('private edits keep the original reveal instant and target only the hidden row', async () => {
+  const user = userEvent.setup();
+  const hiddenUntil = new Date(Date.now() + 3600000);
+  const gift = transaction({ id: 'gift', hiddenUntil, text: 'Secret' });
+  const onClose = vi.fn();
+  mocks.copy = true;
+  mocks.save.mockResolvedValueOnce({ hidden: true });
+  render(
+    createElement(
+      IntlProvider,
+      { locale: 'en-US', messages: messages['en-US'] },
+      createElement(AddTransactionModal, {
+        privateEdit: { transaction: gift, token: 'grant', onClose },
+      }),
+    ),
+  );
+
+  await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+  expect(mocks.save).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      text: 'Secret',
+      accessToken: 'grant',
+      hiddenUntil,
+      isRecurring: false,
+    }),
+    false,
+    'gift',
+  );
+  expect(onClose).toHaveBeenCalledWith(true);
+});

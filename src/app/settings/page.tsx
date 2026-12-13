@@ -22,6 +22,7 @@ import { useSettings } from '@/context/SettingsContexts';
 import CurrencySelect from '@/components/CurrencySelect';
 import LanguageSelect from '@/components/LanguageSelect';
 import { CURRENCY_SYMBOL_MAP } from '@/constants/constants';
+import SurpriseAccess from '@/components/SurpriseAccess';
 import CategoryManager from '@/components/categories/CategoryManager';
 import TagManager from '@/components/tags/TagManager';
 import HistoryHeaderActions from '@/components/history/HistoryHeaderActions';
@@ -258,6 +259,15 @@ const SettingsPage = () => {
                 />
               </Typography>
             </Stack>
+          </CardContent>
+        </Card>
+
+        <Card sx={cardStyles}>
+          <CardContent>
+            <Typography variant="h6" component="h2" fontWeight={600} mb={1}>
+              <FormattedMessage id="surprise.privacy" />
+            </Typography>
+            <SurpriseAccess />
           </CardContent>
         </Card>
 

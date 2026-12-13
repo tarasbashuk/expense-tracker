@@ -1,10 +1,15 @@
 'use client';
+import { holidayOptions } from '@/lib/surprises';
 import { useCategoryCatalog } from '../categories/useCategoryCatalog';
 import { categoryOptions, isCustomCategory } from '@/lib/customCategories';
-import { CreditCardIcon } from '@/components/shared/icons';
+import {
+  CreditCardIcon,
+  GiftIcon,
+  RepeatIcon,
+} from '@/components/shared/icons';
 import ResponsiveDialog, { FormTitle } from '../shared/ResponsiveDialog';
 import { getNextPaymentDate, type RecurrenceEndMode } from '@/lib/recurrence';
-import { startOfDay } from 'date-fns';
+import { addDays, startOfDay } from 'date-fns';
 import TagsAndRecurrence from './TagsAndRecurrence';
 import TagPicker from '../tags/TagPicker';
 import {
@@ -51,6 +56,9 @@ interface Props {
   currency: Currency;
   isEditMode: boolean;
   isCopyMode?: boolean;
+  privateEdit?: boolean;
+  revealDate?: Date | null;
+  onRevealChange?: (_date: Date | null | undefined) => void;
   isSubmitDisabled: boolean;
   isSaving?: boolean;
   saveError?: string;
@@ -60,14 +68,14 @@ interface Props {
   isRecurring?: boolean;
   recurringEndDate?: Date;
   isLastDayOfMonth?: boolean;
-  onLastDayOfMonthChange?: (value: boolean) => void;
+  onLastDayOfMonthChange?: (_value: boolean) => void;
   dayOfMonth?: number;
   recurrenceEndMode?: RecurrenceEndMode;
-  onRecurrenceEndModeChange?: (value: RecurrenceEndMode) => void;
+  onRecurrenceEndModeChange?: (_value: RecurrenceEndMode) => void;
   paymentCount?: string;
   paymentNumber?: number;
   isSeries?: boolean;
-  onPaymentCountChange?: (value: string) => void;
+  onPaymentCountChange?: (_value: string) => void;
   amountDefaultCurrency?: number;
   transactionType: TransactionType;
   handleClose: () => void;
@@ -99,6 +107,9 @@ const AddTransactionModalView: React.FC<Props> = ({
   isEditMode,
   isCopyMode = false,
   transactionType,
+  privateEdit,
+  revealDate,
+  onRevealChange,
   isSubmitDisabled,
   isSaving = false,
   saveError,
@@ -427,6 +438,7 @@ const AddTransactionModalView: React.FC<Props> = ({
                 isEditMode={isEditMode}
                 tagCount={tagIds.length}
                 recurring={Boolean(isRecurring)}
+                initiallyExpanded={privateEdit}
               >
                 <Grid container spacing={2}>
                   {onTagsChange && (
@@ -450,16 +462,27 @@ const AddTransactionModalView: React.FC<Props> = ({
                       }}
                       control={
                         <Switch
+                          disabled={revealDate !== undefined}
                           checked={isRecurring || false}
                           onChange={handleIsRecurringChange}
                           inputProps={{ role: 'switch' }}
                         />
                       }
                       label={
-                        <FormattedMessage
-                          id="addTransaction.recurring"
-                          defaultMessage="Recurring (monthly)"
-                        />
+                        <Stack
+                          component="span"
+                          direction="row"
+                          alignItems="center"
+                          spacing={1}
+                        >
+                          <RepeatIcon fontSize="small" />
+                          <span>
+                            <FormattedMessage
+                              id="addTransaction.recurring"
+                              defaultMessage="Recurring (monthly)"
+                            />
+                          </span>
+                        </Stack>
                       }
                     />
                   </Grid>
@@ -577,6 +600,83 @@ const AddTransactionModalView: React.FC<Props> = ({
                           />
                         )}
                       </Stack>
+                    </Grid>
+                  )}
+                  {onRevealChange && !isSeries && (
+                    <Grid item xs={12}>
+                      <Divider sx={{ mb: 1 }} />
+                      <FormControlLabel
+                        labelPlacement="start"
+                        sx={{
+                          width: '100%',
+                          mx: 0,
+                          justifyContent: 'space-between',
+                        }}
+                        label={
+                          <Stack
+                            component="span"
+                            direction="row"
+                            alignItems="center"
+                            spacing={1}
+                          >
+                            <GiftIcon fontSize="small" />
+                            <span>
+                              {formatMessage({ id: 'surprise.title' })}
+                            </span>
+                          </Stack>
+                        }
+                        control={
+                          <Switch
+                            inputProps={{ role: 'switch' }}
+                            disabled={privateEdit || isRecurring || isSaving}
+                            checked={revealDate !== undefined}
+                            onChange={(_, checked) =>
+                              onRevealChange(checked ? null : undefined)
+                            }
+                          />
+                        }
+                      />
+                      {revealDate !== undefined && (
+                        <Stack spacing={1} mt={1}>
+                          <DatePicker
+                            label={formatMessage({ id: 'surprise.date' })}
+                            value={revealDate}
+                            onChange={onRevealChange}
+                            minDate={
+                              privateEdit
+                                ? startOfDay(new Date())
+                                : addDays(startOfDay(new Date()), 1)
+                            }
+                            format={DATE_FORMATS.YYYY_MM_DD}
+                            slotProps={{ textField: { required: true } }}
+                          />
+                          <Stack direction="row" flexWrap="wrap" gap={1}>
+                            {holidayOptions(new Date()).map((holiday) => (
+                              <Button
+                                key={holiday.id}
+                                variant="outlined"
+                                size="small"
+                                onClick={() => onRevealChange(holiday.date)}
+                              >
+                                {formatMessage({ id: holiday.id })}
+                              </Button>
+                            ))}
+                          </Stack>
+                          <FormHelperText>
+                            {formatMessage(
+                              {
+                                id: privateEdit
+                                  ? 'surprise.editHint'
+                                  : 'surprise.hint',
+                              },
+                              {
+                                zone: Intl.DateTimeFormat().resolvedOptions()
+                                  .timeZone,
+                              },
+                            )}
+                          </FormHelperText>
+                        </Stack>
+                      )}
                     </Grid>
                   )}
                 </Grid>

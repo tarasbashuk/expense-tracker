@@ -33,10 +33,14 @@ const RecurringTransactionsList = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [totalExpense, setTotalExpense] = useState<number>(0);
   const [forecast, setForecast] = useState<{
+    total?: number;
     categoryForecasts: CategoryForecast[];
   } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>('');
+  const showForecast =
+    forecast &&
+    (Boolean(forecast.total) || forecast.categoryForecasts.length > 0);
   const { locale, formatMessage } = useIntl();
   const { isExtraSmall, isSmall } = useMediaQueries();
   const { getLabel } = useCategoryI18n();
@@ -70,6 +74,7 @@ const RecurringTransactionsList = () => {
 
     if (!forecastResult.error) {
       setForecast({
+        total: forecastResult.total,
         categoryForecasts: forecastResult.categoryForecasts,
       });
     }
@@ -216,7 +221,7 @@ const RecurringTransactionsList = () => {
       </Box>
 
       {/* Forecast based on history */}
-      {forecast && forecast.categoryForecasts.length > 0 && (
+      {showForecast && (
         <Card sx={{ mb: 3 }}>
           <CardContent>
             <Typography variant="h6" gutterBottom>
@@ -270,10 +275,11 @@ const RecurringTransactionsList = () => {
                 sx={{ color: red[500], fontWeight: 'bold' }}
               >
                 {formatCurrency(
-                  forecast.categoryForecasts.reduce(
-                    (sum, item) => sum + item.averageAmount,
-                    0,
-                  ),
+                  forecast.total ??
+                    forecast.categoryForecasts.reduce(
+                      (sum, item) => sum + item.averageAmount,
+                      0,
+                    ),
                 )}
               </Typography>
             </Box>

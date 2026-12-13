@@ -1,8 +1,12 @@
 'use server';
+import { transactionAccess } from '@/lib/surpriseAccess';
 import { db } from '@/lib/db';
 import { auth } from '@clerk/nextjs/server';
 
-async function deleteTransaction(transactionId: string): Promise<{
+async function deleteTransaction(
+  transactionId: string,
+  accessToken?: string,
+): Promise<{
   message?: string;
   error?: string;
 }> {
@@ -13,10 +17,13 @@ async function deleteTransaction(transactionId: string): Promise<{
   }
 
   try {
+    const access = await transactionAccess(userId, accessToken);
+
     await db.$transaction(async (transactionDb) => {
       await transactionDb.transaction.deleteMany({
         where: {
           CCExpenseTransactionId: transactionId,
+          ...access,
           userId,
         },
       });
@@ -24,6 +31,8 @@ async function deleteTransaction(transactionId: string): Promise<{
       await transactionDb.transaction.delete({
         where: {
           id: transactionId,
+          AND: [{ CCExpenseTransactionId: null }],
+          ...access,
           userId,
         },
       });
