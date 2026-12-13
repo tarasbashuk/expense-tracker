@@ -219,23 +219,11 @@ test('missing session cannot issue a code or fetch hidden rows', async () => {
 });
 
 test.each([
-  {
-    ukrainian: true,
-    lang: 'uk',
-    subject: 'Код підтвердження Expense Tracker',
-    expiry: '10 хвилин',
-    notice: '5 хвилин',
-  },
-  {
-    ukrainian: false,
-    lang: 'en',
-    subject: 'Expense Tracker verification code',
-    expiry: '10 minutes',
-    notice: '5 minutes',
-  },
+  { ukrainian: true, lang: 'uk', notice: '5 хвилин' },
+  { ukrainian: false, lang: 'en', notice: '5 minutes' },
 ])(
-  'renders matching plain text and HTML emails in $lang',
-  async ({ ukrainian, lang, subject, expiry, notice }) => {
+  'uses English for the OTP and keeps the access notice in $lang',
+  async ({ ukrainian, lang, notice }) => {
     const recipients = ['test@example.org'];
 
     await sendSurpriseEmail(recipients, ukrainian, '012345');
@@ -243,13 +231,15 @@ test.each([
 
     const [[request], [confirmation]] = mocks.mail.mock.calls;
 
-    expect(request.subject).toBe(`012345 — ${subject}`);
-    expect(request.html).toContain(`<html lang="${lang}">`);
-    expect(request.html).toContain('>012345</div>');
-    expect(request.text).toContain('012345');
+    expect(request.subject).toBe('Your one-time passcode for Expense Tracker');
+    expect(request.html).toContain('<html lang="en">');
+    expect(request.html).toContain('>012345</td>');
+    expect(request.text).toContain('\n\n012345\n\n');
+    expect(confirmation.html).toContain(`<html lang="${lang}">`);
 
     for (const format of ['html', 'text']) {
-      expect(request[format]).toContain(expiry);
+      expect(request[format].match(/012345/g)).toHaveLength(1);
+      expect(request[format]).toContain('This code expires in 10 minutes.');
       expect(confirmation[format]).toContain(notice);
     }
 

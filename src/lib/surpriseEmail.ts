@@ -1,29 +1,22 @@
 import nodemailer from 'nodemailer';
 
-const copy = {
+const verification = {
+  subject: 'Your one-time passcode for Expense Tracker',
+  title: 'Here’s your one-time passcode for Expense Tracker',
+  expiry: 'This code expires in 10 minutes.',
+  request: 'Use this passcode to access hidden transactions in your account.',
+  warning:
+    'Never share this code. If you didn’t request it, please ignore this email.',
+};
+
+const notices = {
   uk: {
-    subject: 'Код підтвердження Expense Tracker',
-    title: 'Достроковий перегляд сюрпризів',
-    label: 'Ваш код підтвердження',
-    expiry: 'Код діє 10 хвилин.',
-    request: 'Хтось у вашому акаунті запитав доступ до прихованих транзакцій.',
-    warning:
-      'Нікому не повідомляйте код. Якщо ви не запитували доступ, проігноруйте цей лист.',
-    confirmed: 'Доступ до сюрпризів відкрито',
-    notice:
-      'В одній із сесій вашого акаунта підтвердили код. Протягом 5 хвилин у цій сесії можна переглядати, редагувати й видаляти приховані транзакції.',
+    title: 'Доступ до сюрпризів відкрито',
+    body: 'В одній із сесій вашого акаунта підтвердили код. Протягом 5 хвилин у цій сесії можна переглядати, редагувати й видаляти приховані транзакції.',
   },
   en: {
-    subject: 'Expense Tracker verification code',
-    title: 'Early access to surprises',
-    label: 'Your verification code',
-    expiry: 'This code expires in 10 minutes.',
-    request: 'Someone requested access to hidden transactions in your account.',
-    warning:
-      'Never share this code. If you didn’t request access, ignore this email.',
-    confirmed: 'Early access to surprises granted',
-    notice:
-      'Someone verified a code in one of your account sessions. For the next 5 minutes, they can view, edit and delete hidden transactions in that session.',
+    title: 'Early access to surprises granted',
+    body: 'Someone verified a code in one of your account sessions. For the next 5 minutes, they can view, edit and delete hidden transactions in that session.',
   },
 };
 
@@ -32,24 +25,27 @@ function buildMessage(ukrainian: boolean, code?: string) {
     throw new Error('Invalid verification code');
   }
 
-  const lang = ukrainian ? 'uk' : 'en';
-  const t = copy[lang];
+  // Keep the OTP wording consistent across locales for mail client recognition.
+  const lang = !code && ukrainian ? 'uk' : 'en';
+  const notice = notices[lang];
   const subject = code
-    ? `${code} — ${t.subject}`
-    : `${t.confirmed} — Expense Tracker`;
-  const title = code ? t.title : t.confirmed;
+    ? verification.subject
+    : `${notice.title} — Expense Tracker`;
+  const title = code ? verification.title : notice.title;
   const text = code
-    ? [title, `${t.label}: ${code}`, t.expiry, t.request, t.warning].join(
-        '\n\n',
-      )
-    : `${title}\n\n${t.notice}`;
+    ? [
+        title,
+        `${verification.request} ${verification.expiry}`,
+        code,
+        verification.warning,
+      ].join('\n\n')
+    : `${title}\n\n${notice.body}`;
   const codeBlock = code
     ? `
-    <div style="background:#edf5ff;border-radius:12px;padding:20px 8px;text-align:center">
-      <div style="font-size:15px;color:#334155">${t.label}</div>
-      <div dir="ltr" style="font:bold 36px/1.6 monospace;letter-spacing:5px;color:#115eab;white-space:nowrap;user-select:all">${code}</div>
-      <div style="font-size:14px;color:#475569">${t.expiry}</div>
-    </div>`
+    <p style="margin:0 0 20px">${verification.request} ${verification.expiry}</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td align="center" dir="ltr" style="background:#edf5ff;border-radius:12px;padding:20px 8px;font:bold 36px/1.6 monospace;letter-spacing:4px;color:#115eab;white-space:nowrap;-webkit-user-select:all;user-select:all;cursor:text">${code}</td></tr>
+    </table>`
     : '';
   const html = `<!doctype html>
 <html lang="${lang}">
@@ -61,9 +57,8 @@ function buildMessage(ukrainian: boolean, code?: string) {
         <tr><td align="left" style="padding:24px">
           <div style="color:#1976d2;font-size:15px;font-weight:bold">Expense Tracker</div>
           <h1 style="font-size:22px;line-height:1.3;margin:12px 0 20px">🎁 ${title}</h1>
-          ${codeBlock}
-          <p style="margin:16px 0 0">${code ? t.request : t.notice}</p>
-          ${code ? `<p style="margin:20px 0 0;padding-top:16px;border-top:1px solid #e2e8f0;color:#526174;font-size:14px">${t.warning}</p>` : ''}
+          ${code ? codeBlock : `<p style="margin:16px 0 0">${notice.body}</p>`}
+          ${code ? `<p style="margin:20px 0 0;padding-top:16px;border-top:1px solid #e2e8f0;color:#526174;font-size:14px">${verification.warning}</p>` : ''}
         </td></tr>
       </table>
     </td>
@@ -88,6 +83,7 @@ export async function sendSurpriseEmail(
     service: 'gmail',
     auth: { user, pass },
   });
+
   await Promise.all(
     recipients.map(async (to) => {
       const result = await transport.sendMail({
