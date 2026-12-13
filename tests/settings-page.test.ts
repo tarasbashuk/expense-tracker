@@ -26,6 +26,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 // Keep server-only Prisma and Clerk dependencies out of component tests.
+vi.mock('@/app/actions/quickTransactionTemplates', () => ({
+  saveQuickTransactionTemplate: vi.fn(),
+}));
+
 vi.mock('@/app/actions/addUpdateTransaction', () => ({
   addUpdateTransaction: vi.fn(),
 }));
@@ -211,11 +215,10 @@ test('private details appear only after verification and closing discards access
     token: 'grant',
     expiresAt: Date.now() + 300000,
   });
-  mocks.load.mockResolvedValue({
-    transactions: [
-      transaction({ hiddenUntil: new Date(Date.now() + 86400000) }),
-    ],
-  });
+  const pending = Promise.withResolvers<{
+    transactions: ReturnType<typeof transaction>[];
+  }>();
+  mocks.load.mockReturnValue(pending.promise);
   mocks.lock.mockResolvedValue(undefined);
   show();
 
@@ -231,11 +234,29 @@ test('private details appear only after verification and closing discards access
 
   await user.click(screen.getByRole('button', { name: 'Unlock' }));
 
+  expect(
+    await screen.findByRole('status', { name: 'Loading transactions' }),
+  ).toBeTruthy();
+
+  pending.resolve({
+    transactions: [
+      transaction({ hiddenUntil: new Date(Date.now() + 86400000) }),
+    ],
+  });
+
   expect(await screen.findByText('Groceries')).toBeTruthy();
+  expect(
+    screen.queryByRole('status', { name: 'Loading transactions' }),
+  ).toBeNull();
+  expect(screen.getByText(/Reveal on/)).toBeTruthy();
   expect(mocks.confirm).toHaveBeenCalledWith('012345');
   expect(mocks.load).toHaveBeenCalledWith('grant');
 
-  await user.click(screen.getByRole('button', { name: 'Edit' }));
+  await user.click(screen.getByRole('button', { name: 'Transaction actions' }));
+
+  expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+
+  await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
 
   expect(await screen.findByText('Edit transaction')).toBeTruthy();
   expect(screen.getByRole('group', { name: /Reveal on/ })).toBeTruthy();
@@ -245,7 +266,11 @@ test('private details appear only after verification and closing discards access
   expect(await screen.findByText('Groceries')).toBeTruthy();
   expect(mocks.confirm).toHaveBeenCalledOnce();
 
-  await user.click(screen.getByRole('button', { name: 'Delete' }));
+  await user.click(screen.getByRole('button', { name: 'Transaction actions' }));
+
+  expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
 
   expect(mocks.remove).not.toHaveBeenCalled();
   expect(screen.getByText(/Delete this transaction/)).toBeTruthy();

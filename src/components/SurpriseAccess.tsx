@@ -1,8 +1,9 @@
 'use client';
 
 import { GiftIcon } from './shared/icons';
-import SurpriseMarker from '@/components/SurpriseMarker';
-import { useEffect, useState } from 'react';
+import TransactionItem from './TransactionItem';
+import { LoadingPlaceholder } from './history/TransactionSkeleton';
+import { Fragment, useEffect, useState } from 'react';
 import {
   Alert,
   Button,
@@ -10,6 +11,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  List,
   Stack,
   TextField,
   Typography,
@@ -25,14 +27,15 @@ import {
 } from '@/app/actions/surpriseAccess';
 import deleteTransaction from '@/app/actions/deleteTransaction';
 import { useTransactions } from '@/context/TranasctionsContext';
-import { formatCurrency } from '@/lib/formatCurrency';
 import type { Transaction } from '@/lib/tags';
 import AddTransactionModal from './AddTransactionModal/AddTransactionModal';
+
+const skeletonWidths = [65, 85, 55];
 
 type Grant = { token: string; expiresAt: number };
 
 function AccessDialog({ close }: { close: () => void }) {
-  const { formatMessage, formatDate, locale } = useIntl();
+  const { formatMessage } = useIntl();
   const { requestTransactionsRefresh } = useTransactions();
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState('');
@@ -216,89 +219,87 @@ function AccessDialog({ close }: { close: () => void }) {
               {rows?.length === 0 && (
                 <Typography>{message('empty')}</Typography>
               )}
-              {rows?.map((row) => (
+              {busy && !rows && (
                 <Stack
-                  key={row.id}
-                  spacing={1}
-                  sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}
+                  role="status"
+                  aria-label={formatMessage({ id: 'history.loading' })}
                 >
-                  <Stack direction="row" justifyContent="space-between" gap={1}>
+                  {skeletonWidths.map((width) => (
                     <Stack
+                      key={width}
                       direction="row"
                       alignItems="center"
-                      spacing={1}
-                      minWidth={0}
+                      gap={1.5}
+                      py={2}
                     >
-                      <SurpriseMarker />
-                      <Typography
-                        fontWeight={600}
-                        sx={{ overflowWrap: 'anywhere' }}
-                      >
-                        {row.text}
-                      </Typography>
+                      <LoadingPlaceholder
+                        variant="circular"
+                        width={40}
+                        height={40}
+                      />
+                      <Stack flex={1} gap={0.75}>
+                        <LoadingPlaceholder width={width + '%'} height={18} />
+                        <LoadingPlaceholder width="50%" height={14} />
+                        <LoadingPlaceholder width="90%" height={12} />
+                      </Stack>
+                      <LoadingPlaceholder width={60} height={18} />
+                      <LoadingPlaceholder width={32} height={12} />
                     </Stack>
-                    <Typography whiteSpace="nowrap">
-                      {row.type === 'Expense' ? '−' : '+'}
-                      {formatCurrency(row.amount, row.currency, { locale })}
-                    </Typography>
-                  </Stack>
-                  <Typography variant="body2" color="text.secondary">
-                    {formatDate(row.date, { timeZone: 'UTC' })} ·{' '}
-                    {message('date')}{' '}
-                    {formatDate(row.hiddenUntil!, {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
-                  </Typography>
-                  {deleting === row.id && (
-                    <Alert severity="warning">{message('deletePrompt')}</Alert>
-                  )}
-                  <Stack
-                    direction="row"
-                    justifyContent="flex-end"
-                    gap={1}
-                    flexWrap="wrap"
-                  >
-                    {deleting === row.id ? (
-                      <>
-                        <Button
-                          variant="outlined"
-                          disabled={busy}
-                          onClick={() => setDeleting(undefined)}
-                        >
-                          {formatMessage({ id: 'common.cancel' })}
-                        </Button>
-                        <Button
-                          disabled={busy}
-                          color="error"
-                          variant="contained"
-                          onClick={() => run(() => remove(row.id, grant.token))}
-                        >
-                          {formatMessage({ id: 'common.delete' })}
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          variant="contained"
-                          disabled={busy}
-                          onClick={() => setEditing(row)}
-                        >
-                          {formatMessage({ id: 'common.edit' })}
-                        </Button>
-                        <Button
-                          disabled={busy}
-                          color="error"
-                          variant="contained"
-                          onClick={() => setDeleting(row.id)}
-                        >
-                          {formatMessage({ id: 'common.delete' })}
-                        </Button>
-                      </>
-                    )}
-                  </Stack>
+                  ))}
                 </Stack>
-              ))}
+              )}
+              {rows && rows.length > 0 && (
+                <List disablePadding>
+                  {rows.map((row) => (
+                    <Fragment key={row.id}>
+                      <TransactionItem
+                        privateView
+                        transaction={row}
+                        handleEdit={() => {
+                          if (busy) return;
+
+                          setDeleting(undefined);
+                          setEditing(row);
+                        }}
+                        handleDelete={(id) => {
+                          if (!busy) setDeleting(id);
+                        }}
+                      />
+                      {deleting === row.id && (
+                        <Stack component="li" gap={1} py={1}>
+                          <Alert severity="warning">
+                            {message('deletePrompt')}
+                          </Alert>
+                          <Stack
+                            direction="row"
+                            justifyContent="flex-end"
+                            gap={1}
+                            flexWrap="wrap"
+                          >
+                            <Button
+                              variant="outlined"
+                              disabled={busy}
+                              onClick={() => setDeleting(undefined)}
+                            >
+                              {formatMessage({ id: 'common.cancel' })}
+                            </Button>
+                            <Button
+                              disabled={busy}
+                              color="error"
+                              variant="contained"
+                              onClick={() =>
+                                run(() => remove(row.id, grant.token))
+                              }
+                            >
+                              {formatMessage({ id: 'common.delete' })}
+                            </Button>
+                          </Stack>
+                        </Stack>
+                      )}
+                    </Fragment>
+                  ))}
+                </List>
+              )}
             </>
           )}
         </Stack>

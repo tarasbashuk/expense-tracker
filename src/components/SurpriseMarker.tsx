@@ -18,11 +18,10 @@ export default function SurpriseMarker({ size = 19 }: { size?: number }) {
           display: 'inline-flex',
           flexShrink: 0,
           verticalAlign: 'middle',
-          color: 'secondary.main',
           cursor: 'help',
         }}
       >
-        <GiftIcon sx={{ fontSize: size }} />
+        <GiftIcon color="error" sx={{ fontSize: size }} />
       </Box>
     </Tooltip>
   );
