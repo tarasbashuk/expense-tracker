@@ -7,6 +7,7 @@ import {
 } from '@/app/actions/surpriseAccess';
 import { codeDigest, tokenDigest } from '@/lib/surpriseAccess';
 import deleteTransaction from '@/app/actions/deleteTransaction';
+import { sendSurpriseEmail } from '@/lib/surpriseEmail';
 import { transaction } from './fixtures';
 
 const mocks = vi.hoisted(() => ({
@@ -216,3 +217,42 @@ test('missing session cannot issue a code or fetch hidden rows', async () => {
   expect(mocks.mail).not.toHaveBeenCalled();
   expect(mocks.findMany).not.toHaveBeenCalled();
 });
+
+test.each([
+  {
+    ukrainian: true,
+    lang: 'uk',
+    subject: 'Код підтвердження Expense Tracker',
+    expiry: '10 хвилин',
+    notice: '5 хвилин',
+  },
+  {
+    ukrainian: false,
+    lang: 'en',
+    subject: 'Expense Tracker verification code',
+    expiry: '10 minutes',
+    notice: '5 minutes',
+  },
+])(
+  'renders matching plain text and HTML emails in $lang',
+  async ({ ukrainian, lang, subject, expiry, notice }) => {
+    const recipients = ['test@example.org'];
+
+    await sendSurpriseEmail(recipients, ukrainian, '012345');
+    await sendSurpriseEmail(recipients, ukrainian);
+
+    const [[request], [confirmation]] = mocks.mail.mock.calls;
+
+    expect(request.subject).toBe(`012345 — ${subject}`);
+    expect(request.html).toContain(`<html lang="${lang}">`);
+    expect(request.html).toContain('>012345</div>');
+    expect(request.text).toContain('012345');
+
+    for (const format of ['html', 'text']) {
+      expect(request[format]).toContain(expiry);
+      expect(confirmation[format]).toContain(notice);
+    }
+
+    expect(JSON.stringify(confirmation)).not.toContain('012345');
+  },
+);
