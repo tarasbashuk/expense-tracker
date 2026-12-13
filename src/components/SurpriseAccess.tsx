@@ -289,7 +289,7 @@ function AccessDialog({ close }: { close: () => void }) {
                         <Button
                           disabled={busy}
                           color="error"
-                          variant="outlined"
+                          variant="contained"
                           onClick={() => setDeleting(row.id)}
                         >
                           {formatMessage({ id: 'common.delete' })}
