@@ -15,6 +15,7 @@ import { TagCatalogProvider } from '@/components/tags/useTagCatalog';
 import { messages } from '@/locales';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Transaction } from '@prisma/client';
+import RecurringTransactionsList from '@/components/RecurringTransactionsList';
 import TransactionItem from '@/components/TransactionItem';
 import TransactionList from '@/components/TransactionList';
 import TransactionRows from '@/components/TransactionRows';
@@ -77,6 +78,14 @@ vi.mock('@/context/TranasctionsContext', () => ({
 
 vi.mock('@/app/actions/quickTransactionTemplates', () => ({
   saveQuickTransactionTemplate: mocks.saveTemplate,
+}));
+
+vi.mock('@/app/actions/getRecurringTransactions', () => ({
+  default: vi.fn(async () => ({ transactions: [] })),
+}));
+
+vi.mock('@/app/actions/getMonthlyForecast', () => ({
+  default: vi.fn(async () => ({ categoryForecasts: [] })),
 }));
 
 vi.mock('@/app/actions/getTransactions', () => ({
@@ -198,7 +207,6 @@ const renderRecent = () =>
 
 beforeEach(() => {
   installUrlTest('/transactions');
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   mocks.deleteTransaction.mockResolvedValue({ message: 'Transaction deleted' });
   mocks.getTransactions.mockResolvedValue({ transactions: [transaction] });
   mocks.getIncomeExpense.mockResolvedValue({ income: 0, expense: 5 });
@@ -261,14 +269,16 @@ test.each([
 );
 
 test('cancelling deletion keeps the transaction and does not contact the server', async () => {
-  vi.mocked(window.confirm).mockReturnValue(false);
   const user = userEvent.setup();
   renderRecent();
 
   await user.click(screen.getByRole('button', { name: 'Transaction actions' }));
   await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
 
-  expect(window.confirm).toHaveBeenCalledOnce();
+  expect(await screen.findByText('Delete transaction?')).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
   expect(mocks.deleteTransaction).not.toHaveBeenCalled();
   expect(mocks.setTransactions).not.toHaveBeenCalled();
   expect(mocks.refresh).not.toHaveBeenCalled();
@@ -280,6 +290,8 @@ test('successful deletion removes only the selected transaction and refreshes da
 
   await user.click(screen.getByRole('button', { name: 'Transaction actions' }));
   await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+
   await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
 
   expect(mocks.deleteTransaction).toHaveBeenCalledExactlyOnceWith(
@@ -300,6 +312,8 @@ test('failed deletion shows an error without removing the transaction or reporti
 
   await user.click(screen.getByRole('button', { name: 'Transaction actions' }));
   await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+
   await waitFor(() =>
     expect(mocks.error).toHaveBeenCalledWith('Database error'),
   );
@@ -351,6 +365,8 @@ test('transaction history keeps the record when deletion fails', async () => {
 
   await user.click(screen.getByRole('button', { name: 'Transaction actions' }));
   await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+
   await waitFor(() =>
     expect(mocks.error).toHaveBeenCalledWith('Database error'),
   );
@@ -1029,3 +1045,23 @@ test.each([true, false])(
     );
   },
 );
+
+test('recurring page keeps header actions available with no transactions', async () => {
+  const user = userEvent.setup();
+  renderWithIntl(createElement(RecurringTransactionsList));
+
+  expect(
+    await screen.findByText(/No recurring transactions found/),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('heading', { name: 'Recurring Transactions' }),
+  ).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Add transaction' }));
+
+  expect(mocks.setIsTransactionModalOpen).toHaveBeenCalledWith(true);
+
+  await user.click(screen.getByRole('button', { name: 'Import' }));
+
+  expect(screen.getByRole('dialog', { name: 'Import statement' })).toBeTruthy();
+});

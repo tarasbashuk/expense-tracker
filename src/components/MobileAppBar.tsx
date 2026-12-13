@@ -22,8 +22,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import { SignedIn, SignedOut, UserButton, SignInButton } from '@clerk/nextjs';
-import { LocalizationProvider } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import LocalizedPickers from '@/components/shared/LocalizedPickers';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import AddTransactionModal from './AddTransactionModal/AddTransactionModal';
@@ -80,7 +79,7 @@ const MobileAppBar = () => {
 
   return (
     <>
-      <LocalizationProvider dateAdapter={AdapterDateFns}>
+      <LocalizedPickers>
         <AppBar
           data-bottom-navigation
           position="fixed"
@@ -228,6 +227,7 @@ const MobileAppBar = () => {
                 pathname === NavigationPath.Transactions ||
                 pathname === NavigationPath.Home ||
                 pathname === NavigationPath.Settings ||
+                pathname === NavigationPath.Recurring ||
                 pathname === NavigationPath.Stats ||
                 pathname === NavigationPath.YearlyStats
                   ? 'none'
@@ -261,7 +261,7 @@ const MobileAppBar = () => {
         {isImportModalOpen && (
           <ImportStatementModal onClose={() => setIsImportModalOpen(false)} />
         )}
-      </LocalizationProvider>
+      </LocalizedPickers>
     </>
   );
 };

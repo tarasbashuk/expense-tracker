@@ -1,4 +1,5 @@
 'use client';
+import useDeleteConfirmation from '@/components/shared/useDeleteConfirmation';
 
 import { Transaction } from '@/lib/tags';
 import { Box, Button, List, Typography } from '@mui/material';
@@ -37,32 +38,27 @@ export default function RecentTransactions({
     setIsTransactionModalOpen(true);
   };
 
-  const handleDelete = async (id: string) => {
-    const confirmed = window.confirm(
-      formatMessage({
-        id: 'transactions.deleteConfirm',
-        defaultMessage: 'Are you sure you want to delete this transaction?',
-      }),
-    );
+  const { requestDelete, dialog } = useDeleteConfirmation(
+    transactions,
+    async ({ id }) => {
+      const { message, error } = await deleteTransaction(id);
 
-    if (!confirmed) return;
+      if (error) {
+        toast.error(error);
 
-    const { message, error } = await deleteTransaction(id);
+        return;
+      }
 
-    if (error) {
-      toast.error(error);
-
-      return;
-    }
-
-    toast.success(message);
-    setTransactions((current) => current.filter((item) => item.id !== id));
-    requestTransactionsRefresh();
-    router.refresh();
-  };
+      toast.success(message);
+      setTransactions((current) => current.filter((item) => item.id !== id));
+      requestTransactionsRefresh();
+      router.refresh();
+    },
+  );
 
   return (
     <Box component="section" sx={{ minWidth: 0, width: '100%' }}>
+      {dialog}
       <Box
         sx={{
           display: 'flex',
@@ -101,7 +97,7 @@ export default function RecentTransactions({
             transactions={transactions}
             handleEdit={(id) => openTransaction(id, false)}
             handleCopy={(id) => openTransaction(id, true)}
-            handleDelete={handleDelete}
+            handleDelete={requestDelete}
           />
         </List>
       )}

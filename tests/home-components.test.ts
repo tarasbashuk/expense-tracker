@@ -15,6 +15,7 @@ import { appTheme } from '@/theme';
 import { messages } from '@/locales';
 
 const mocks = vi.hoisted(() => ({
+  deleteTemplate: vi.fn(),
   setTransactionId: vi.fn(),
   setTransactionDraft: vi.fn(),
   setIsCopyTransactionFlow: vi.fn(),
@@ -45,7 +46,7 @@ vi.mock('@/context/SettingsContexts', () => ({
 
 vi.mock('@/app/actions/quickTransactionTemplates', () => ({
   saveQuickTransactionTemplate: vi.fn(),
-  deleteQuickTransactionTemplate: vi.fn(),
+  deleteQuickTransactionTemplate: mocks.deleteTemplate,
   reorderQuickTransactionTemplates: vi.fn(),
 }));
 
@@ -201,4 +202,24 @@ test('greeting uses the supplied long name and retains both header actions', () 
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Add transaction' })).toBeTruthy();
+});
+
+test('deleting a shortcut requires separate confirmation in the manager', async () => {
+  const user = userEvent.setup();
+  mocks.deleteTemplate.mockResolvedValue({});
+  renderHomeComponent(
+    createElement(QuickTransactions, { initialTemplates: [template] }),
+  );
+
+  await user.click(
+    screen.getByRole('button', { name: 'Manage quick transactions' }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+  expect(await screen.findByText('Delete shortcut?')).toBeTruthy();
+  expect(mocks.deleteTemplate).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+  expect(mocks.deleteTemplate).toHaveBeenCalledExactlyOnceWith(template.id);
 });

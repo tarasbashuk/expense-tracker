@@ -20,14 +20,6 @@ vi.mock('next/navigation', () => ({
   usePathname: () => mocks.pathname,
 }));
 
-vi.mock('@mui/x-date-pickers', () => ({
-  LocalizationProvider: ({ children }: { children: ReactNode }) => children,
-}));
-
-vi.mock('@mui/x-date-pickers/AdapterDateFns', () => ({
-  AdapterDateFns: vi.fn(),
-}));
-
 vi.mock('@clerk/nextjs', () => ({
   SignedIn: ({ children }: { children: ReactNode }) => children,
   SignedOut: () => null,
@@ -98,7 +90,7 @@ test('more menu preserves access to recurring payments, yearly stats, settings a
 });
 
 test('other pages retain the floating add and import actions', async () => {
-  mocks.pathname = '/recurring';
+  mocks.pathname = '/other';
   const user = userEvent.setup();
   renderNavigation();
 
@@ -128,15 +120,17 @@ test('home is active at the root route and always navigates to the absolute home
   expect(mocks.push).toHaveBeenCalledExactlyOnceWith('/');
 });
 
-test.each(['/', '/transactions', '/settings', '/stats', '/yearly-stats'])(
-  'redesigned page %s has no duplicate floating actions',
-  (pathname) => {
-    mocks.pathname = pathname;
-    renderNavigation();
+test.each([
+  '/',
+  '/transactions',
+  '/settings',
+  '/stats',
+  '/yearly-stats',
+  '/recurring',
+])('redesigned page %s has no duplicate floating actions', (pathname) => {
+  mocks.pathname = pathname;
+  renderNavigation();
 
-    expect(
-      screen.queryByRole('button', { name: 'Add transaction' }),
-    ).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
-  },
-);
+  expect(screen.queryByRole('button', { name: 'Add transaction' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+});

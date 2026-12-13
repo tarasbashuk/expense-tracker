@@ -206,7 +206,6 @@ export default function ImportStatementCandidateRow({
             onChange={(date) =>
               onDateChange(date ? format(date, DATE_FORMATS.YYYY_MM_DD) : '')
             }
-            format={DATE_FORMATS.YYYY_MM_DD}
             slotProps={{
               textField: {
                 size: 'small',

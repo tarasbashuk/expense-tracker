@@ -1,4 +1,5 @@
 'use client';
+import useDeleteConfirmation from '@/components/shared/useDeleteConfirmation';
 import {
   ViewListIcon,
   TableViewIcon,
@@ -9,7 +10,6 @@ import {
 } from '@/components/shared/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
-import { Transaction } from '@/lib/tags';
 import {
   Box,
   CircularProgress,
@@ -296,17 +296,9 @@ const TransactionList = () => {
     [setTransactionId, setIsCopyTransactionFlow, setIsTransactionModalOpen],
   );
 
-  const handleDeleteTransaction = useCallback(
-    async (transactionId: string) => {
-      const confirmed = window.confirm(
-        formatMessage({
-          id: 'transactions.deleteConfirm',
-          defaultMessage: 'Are you sure you want to delete this transaction?',
-        }),
-      );
-
-      if (!confirmed) return;
-
+  const { requestDelete, dialog } = useDeleteConfirmation(
+    visibleTransactions,
+    async ({ id: transactionId }) => {
       const { message, error } = await deleteTransaction(transactionId);
 
       if (error) {
@@ -317,15 +309,8 @@ const TransactionList = () => {
 
       toast.success(message);
       requestTransactionsRefresh();
-      setTransactions((prevTrans: Transaction[]) => {
-        const updatedTransactions = prevTrans.filter(
-          (trans) => trans.id !== transactionId,
-        );
-
-        return updatedTransactions;
-      });
+      setTransactions((rows) => rows.filter((row) => row.id !== transactionId));
     },
-    [setTransactions, formatMessage, requestTransactionsRefresh],
   );
 
   const handleTypeChange = useCallback(
@@ -392,6 +377,7 @@ const TransactionList = () => {
         maxWidth: { xs: pageStyles.maxWidth, sm: '1034px' },
       }}
     >
+      {dialog}
       <Box sx={pageHeaderStyles}>
         <Typography
           variant="h4"
@@ -754,7 +740,7 @@ const TransactionList = () => {
                 isLoading={false}
                 handleEdit={handleEditTransaction}
                 handleCopy={handleCopyTransaction}
-                handleDelete={handleDeleteTransaction}
+                handleDelete={requestDelete}
               />
             ) : (
               <List>
@@ -763,7 +749,7 @@ const TransactionList = () => {
                   transactions={visibleTransactions}
                   handleEdit={handleEditTransaction}
                   handleCopy={handleCopyTransaction}
-                  handleDelete={handleDeleteTransaction}
+                  handleDelete={requestDelete}
                 />
               </List>
             )}

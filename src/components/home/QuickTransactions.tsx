@@ -1,4 +1,5 @@
 'use client';
+import useDeleteConfirmation from '@/components/shared/useDeleteConfirmation';
 
 import ResponsiveDialog, {
   FormTitle,
@@ -373,35 +374,24 @@ export default function QuickTransactions({
     });
   };
 
-  const handleDelete = async (template: QuickTransactionTemplate) => {
-    if (
-      !window.confirm(
-        formatMessage(
-          {
-            id: 'home.deleteTemplateConfirm',
-            defaultMessage: 'Delete “{name}”?',
-          },
-          { name: template.label },
-        ),
-      )
-    ) {
-      return;
-    }
+  const { requestDelete, dialog } = useDeleteConfirmation(
+    templates,
+    async (template) => {
+      const result = await deleteQuickTransactionTemplate(template.id);
 
-    const result = await deleteQuickTransactionTemplate(template.id);
+      if (result.error) {
+        setError(
+          result.error.startsWith('tags.')
+            ? formatMessage({ id: result.error })
+            : result.error,
+        );
 
-    if (result.error) {
-      setError(
-        result.error.startsWith('tags.')
-          ? formatMessage({ id: result.error })
-          : result.error,
-      );
+        return;
+      }
 
-      return;
-    }
-
-    setTemplates((current) => current.filter(({ id }) => id !== template.id));
-  };
+      setTemplates((current) => current.filter(({ id }) => id !== template.id));
+    },
+  );
 
   const moveTemplate = async (index: number, direction: -1 | 1) => {
     const targetIndex = index + direction;
@@ -431,6 +421,7 @@ export default function QuickTransactions({
 
   return (
     <Box component="section" sx={{ minWidth: 0, width: '100%' }}>
+      {dialog}
       <Stack
         direction="row"
         justifyContent="space-between"
@@ -641,8 +632,8 @@ export default function QuickTransactions({
                       <EditIcon />
                     </IconButton>
                     <IconButton
-                      aria-label="Delete"
-                      onClick={() => handleDelete(template)}
+                      aria-label={formatMessage({ id: 'common.delete' })}
+                      onClick={() => requestDelete(template.id)}
                     >
                       <DeleteIcon />
                     </IconButton>
