@@ -8,6 +8,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Resolve MUI's directory imports through Vite for real date picker tests.
+    server: { deps: { inline: [/@mui\/x-date-pickers/] } },
     // Component tests need React's act(), including during Vercel production builds.
     env: { NODE_ENV: 'test' },
     include: ['tests/**/*.test.ts'],

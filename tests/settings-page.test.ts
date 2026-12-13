@@ -26,8 +26,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 // Keep server-only Prisma and Clerk dependencies out of component tests.
-vi.mock('@/components/AddTransactionModal/AddTransactionModal', () => ({
-  default: () => null,
+vi.mock('@/app/actions/addUpdateTransaction', () => ({
+  addUpdateTransaction: vi.fn(),
+}));
+
+vi.mock('@/context/CurrenciesContext', () => ({
+  useCurrencies: () => ({ currencies: {} }),
 }));
 
 vi.mock('@/app/actions/surpriseAccess', () => ({
@@ -230,6 +234,16 @@ test('private details appear only after verification and closing discards access
   expect(await screen.findByText('Groceries')).toBeTruthy();
   expect(mocks.confirm).toHaveBeenCalledWith('012345');
   expect(mocks.load).toHaveBeenCalledWith('grant');
+
+  await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+  expect(await screen.findByText('Edit transaction')).toBeTruthy();
+  expect(screen.getByRole('group', { name: /Reveal on/ })).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Close' }));
+
+  expect(await screen.findByText('Groceries')).toBeTruthy();
+  expect(mocks.confirm).toHaveBeenCalledOnce();
 
   await user.click(screen.getByRole('button', { name: 'Delete' }));
 

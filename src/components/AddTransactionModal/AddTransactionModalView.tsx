@@ -650,10 +650,11 @@ const AddTransactionModalView: React.FC<Props> = ({
                             format={DATE_FORMATS.YYYY_MM_DD}
                             slotProps={{ textField: { required: true } }}
                           />
-                          <Stack direction="row" flexWrap="wrap">
+                          <Stack direction="row" flexWrap="wrap" gap={1}>
                             {holidayOptions(new Date()).map((holiday) => (
                               <Button
                                 key={holiday.id}
+                                variant="outlined"
                                 size="small"
                                 onClick={() => onRevealChange(holiday.date)}
                               >

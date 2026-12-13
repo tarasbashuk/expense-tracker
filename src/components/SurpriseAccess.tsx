@@ -14,6 +14,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { useIntl } from 'react-intl';
 import {
   closeSurpriseAccess,
@@ -148,17 +150,19 @@ function AccessDialog({ close }: { close: () => void }) {
 
   if (editing && grant) {
     return (
-      <AddTransactionModal
-        privateEdit={{
-          transaction: editing,
-          token: grant.token,
-          onClose: (saved) => {
-            setEditing(undefined);
+      <LocalizationProvider dateAdapter={AdapterDateFns}>
+        <AddTransactionModal
+          privateEdit={{
+            transaction: editing,
+            token: grant.token,
+            onClose: (saved) => {
+              setEditing(undefined);
 
-            if (saved) void run(() => load(grant.token));
-          },
-        }}
-      />
+              if (saved) void run(() => load(grant.token));
+            },
+          }}
+        />
+      </LocalizationProvider>
     );
   }
 
@@ -249,10 +253,16 @@ function AccessDialog({ close }: { close: () => void }) {
                   {deleting === row.id && (
                     <Alert severity="warning">{message('deletePrompt')}</Alert>
                   )}
-                  <Stack direction="row" justifyContent="flex-end">
+                  <Stack
+                    direction="row"
+                    justifyContent="flex-end"
+                    gap={1}
+                    flexWrap="wrap"
+                  >
                     {deleting === row.id ? (
                       <>
                         <Button
+                          variant="outlined"
                           disabled={busy}
                           onClick={() => setDeleting(undefined)}
                         >
@@ -269,12 +279,17 @@ function AccessDialog({ close }: { close: () => void }) {
                       </>
                     ) : (
                       <>
-                        <Button disabled={busy} onClick={() => setEditing(row)}>
+                        <Button
+                          variant="contained"
+                          disabled={busy}
+                          onClick={() => setEditing(row)}
+                        >
                           {formatMessage({ id: 'common.edit' })}
                         </Button>
                         <Button
                           disabled={busy}
                           color="error"
+                          variant="outlined"
                           onClick={() => setDeleting(row.id)}
                         >
                           {formatMessage({ id: 'common.delete' })}
@@ -288,12 +303,17 @@ function AccessDialog({ close }: { close: () => void }) {
           )}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ flexWrap: 'wrap', gap: 1, p: 2 }}>
-        <Button disabled={busy && !grant} onClick={lock}>
+      <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1, p: 2 }}>
+        <Button
+          variant={grant ? 'contained' : 'outlined'}
+          disabled={busy && !grant}
+          onClick={lock}
+        >
           {grant ? message('lock') : message('keep')}
         </Button>
         {!sent && !grant && (
           <Button
+            variant="outlined"
             disabled={busy}
             onClick={() => {
               setError('');
@@ -306,7 +326,7 @@ function AccessDialog({ close }: { close: () => void }) {
         {!grant && (
           <Button
             disabled={busy}
-            variant={sent ? 'text' : 'contained'}
+            variant={sent ? 'outlined' : 'contained'}
             onClick={() => run(request)}
           >
             {message(sent ? 'resend' : 'send')}
