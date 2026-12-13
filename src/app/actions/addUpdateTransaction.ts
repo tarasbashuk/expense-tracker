@@ -1,5 +1,5 @@
 'use server';
-import { visibleTransactions } from '@/lib/surprises';
+import { transactionAccess } from '@/lib/surpriseAccess';
 import { validateTransactionCategory } from '@/lib/categoryOwnership';
 import { ownedTagConnections } from '@/lib/tagOwnership';
 import { revalidatePath } from 'next/cache';
@@ -23,7 +23,12 @@ export async function addUpdateTransaction(
   isDefaultAmountRequired: boolean,
   transactionId?: string,
 ): Promise<TransactionResult> {
+  const accessToken = formData.accessToken;
   const hiddenUntil = formData.hiddenUntil;
+
+  if (accessToken !== undefined && (!transactionId || !hiddenUntil)) {
+    return { error: 'surprise.invalid' };
+  }
 
   if (
     hiddenUntil !== undefined &&
@@ -104,14 +109,18 @@ export async function addUpdateTransaction(
     return { error: 'User settings not found' };
   }
 
+  const access = await transactionAccess(userId, accessToken);
+
   const existingTransaction = transactionId
     ? await db.transaction.findFirst({
-        where: { id: transactionId, userId, ...visibleTransactions() },
+        where: { id: transactionId, userId, ...access },
       })
     : null;
 
   if (transactionId && !existingTransaction) {
-    return { error: 'Transaction not found' };
+    return {
+      error: accessToken ? 'surprise.expired' : 'Transaction not found',
+    };
   }
 
   formData.isCreditTransaction = settings.creditCardTrackingEnabled
@@ -159,7 +168,7 @@ export async function addUpdateTransaction(
         // Read series state inside the same serializable transaction as its updates.
         const current = transactionId
           ? await tx.transaction.findFirst({
-              where: { id: transactionId, userId, ...visibleTransactions() },
+              where: { id: transactionId, userId, ...access },
             })
           : null;
 
@@ -194,6 +203,7 @@ export async function addUpdateTransaction(
             where: {
               id: transactionId,
               userId,
+              ...access,
             },
             data: {
               ...formData,

@@ -208,7 +208,11 @@ test('unchecks all tags using an atomic set without changing financial fields', 
 
   expect(mocks.transaction.update).toHaveBeenCalledWith(
     expect.objectContaining({
-      where: { id: 'existing', userId: 'owner' },
+      where: {
+        id: 'existing',
+        userId: 'owner',
+        OR: [{ hiddenUntil: null }, { hiddenUntil: { lte: expect.any(Date) } }],
+      },
       data: expect.objectContaining({
         tags: { set: [] },
         amount: 10,

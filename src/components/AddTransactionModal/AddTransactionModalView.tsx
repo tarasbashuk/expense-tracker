@@ -52,8 +52,9 @@ interface Props {
   currency: Currency;
   isEditMode: boolean;
   isCopyMode?: boolean;
+  privateEdit?: boolean;
   revealDate?: Date | null;
-  onRevealChange?: (date: Date | null | undefined) => void;
+  onRevealChange?: (_date: Date | null | undefined) => void;
   isSubmitDisabled: boolean;
   isSaving?: boolean;
   saveError?: string;
@@ -63,14 +64,14 @@ interface Props {
   isRecurring?: boolean;
   recurringEndDate?: Date;
   isLastDayOfMonth?: boolean;
-  onLastDayOfMonthChange?: (value: boolean) => void;
+  onLastDayOfMonthChange?: (_value: boolean) => void;
   dayOfMonth?: number;
   recurrenceEndMode?: RecurrenceEndMode;
-  onRecurrenceEndModeChange?: (value: RecurrenceEndMode) => void;
+  onRecurrenceEndModeChange?: (_value: RecurrenceEndMode) => void;
   paymentCount?: string;
   paymentNumber?: number;
   isSeries?: boolean;
-  onPaymentCountChange?: (value: string) => void;
+  onPaymentCountChange?: (_value: string) => void;
   amountDefaultCurrency?: number;
   transactionType: TransactionType;
   handleClose: () => void;
@@ -102,6 +103,7 @@ const AddTransactionModalView: React.FC<Props> = ({
   isEditMode,
   isCopyMode = false,
   transactionType,
+  privateEdit,
   revealDate,
   onRevealChange,
   isSubmitDisabled,
@@ -432,6 +434,7 @@ const AddTransactionModalView: React.FC<Props> = ({
                 isEditMode={isEditMode}
                 tagCount={tagIds.length}
                 recurring={Boolean(isRecurring)}
+                initiallyExpanded={privateEdit}
               >
                 <Grid container spacing={2}>
                   {onTagsChange && (
@@ -462,10 +465,13 @@ const AddTransactionModalView: React.FC<Props> = ({
                         />
                       }
                       label={
-                        <FormattedMessage
-                          id="addTransaction.recurring"
-                          defaultMessage="Recurring (monthly)"
-                        />
+                        <span>
+                          <span aria-hidden="true">🔄 </span>
+                          <FormattedMessage
+                            id="addTransaction.recurring"
+                            defaultMessage="Recurring (monthly)"
+                          />
+                        </span>
                       }
                     />
                   </Grid>
@@ -599,7 +605,7 @@ const AddTransactionModalView: React.FC<Props> = ({
                         control={
                           <Switch
                             inputProps={{ role: 'switch' }}
-                            disabled={isRecurring || isSaving}
+                            disabled={privateEdit || isRecurring || isSaving}
                             checked={revealDate !== undefined}
                             onChange={(_, checked) =>
                               onRevealChange(checked ? null : undefined)
@@ -613,7 +619,11 @@ const AddTransactionModalView: React.FC<Props> = ({
                             label={formatMessage({ id: 'surprise.date' })}
                             value={revealDate}
                             onChange={onRevealChange}
-                            minDate={addDays(startOfDay(new Date()), 1)}
+                            minDate={
+                              privateEdit
+                                ? startOfDay(new Date())
+                                : addDays(startOfDay(new Date()), 1)
+                            }
                             format={DATE_FORMATS.YYYY_MM_DD}
                             slotProps={{ textField: { required: true } }}
                           />
@@ -630,7 +640,11 @@ const AddTransactionModalView: React.FC<Props> = ({
                           </Stack>
                           <FormHelperText>
                             {formatMessage(
-                              { id: 'surprise.hint' },
+                              {
+                                id: privateEdit
+                                  ? 'surprise.editHint'
+                                  : 'surprise.hint',
+                              },
                               {
                                 zone: Intl.DateTimeFormat().resolvedOptions()
                                   .timeZone,

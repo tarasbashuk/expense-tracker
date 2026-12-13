@@ -1,4 +1,5 @@
 'use client';
+import type { Transaction } from '@/lib/tags';
 import { revealAt, validRevealDate } from '@/lib/surprises';
 import { useRef, useState } from 'react';
 import Decimal from 'decimal.js';
@@ -22,7 +23,17 @@ import AddTransactionModalView from './AddTransactionModalView';
 import { useCurrencies } from '@/context/CurrenciesContext';
 import { CURRENCY_ISO_MAP } from '@/constants/constants';
 
-const AddTransactionModal: React.FC = () => {
+type PrivateEdit = {
+  transaction: Transaction;
+  token: string;
+  onClose: (_saved: boolean) => void;
+};
+
+const AddTransactionModal = ({
+  privateEdit,
+}: {
+  privateEdit?: PrivateEdit;
+}) => {
   const {
     settings: { defaultCurrency, creditCardTrackingEnabled },
   } = useSettings();
@@ -33,7 +44,7 @@ const AddTransactionModal: React.FC = () => {
     transactions,
     transactionId,
     transactionDraft,
-    isCopyTransactionFlow,
+    isCopyTransactionFlow: copying,
     setTransactions,
     setTransactionId,
     setTransactionDraft,
@@ -41,6 +52,8 @@ const AddTransactionModal: React.FC = () => {
     requestTransactionsRefresh,
     setIsTransactionModalOpen,
   } = useTransactions();
+
+  const isCopyTransactionFlow = !privateEdit && copying;
 
   const calculateAmountInDefaultCurrency = (
     value: number,
@@ -81,7 +94,7 @@ const AddTransactionModal: React.FC = () => {
   let initialRecurringEndDate: Date | undefined;
   let initialType: TransactionType = TransactionType.Expense;
 
-  if (transactionDraft) {
+  if (!privateEdit && transactionDraft) {
     initialText = transactionDraft.text;
     initialAmount = transactionDraft.amount;
     initialCategory = transactionDraft.category;
@@ -95,9 +108,9 @@ const AddTransactionModal: React.FC = () => {
       : undefined;
   }
 
-  const selectedTransaction = transactions.find(
-    (tr) => tr.id === transactionId,
-  );
+  const selectedTransaction =
+    privateEdit?.transaction ??
+    transactions.find((tr) => tr.id === transactionId);
 
   const isEditMode = Boolean(selectedTransaction) && !isCopyTransactionFlow;
 
@@ -167,9 +180,14 @@ const AddTransactionModal: React.FC = () => {
     initialIsCreditTransaction,
   );
   // Undefined means off, null means waiting for a date.
-  const [revealDate, setRevealDate] = useState<Date | null>();
+  const originalReveal = privateEdit?.transaction.hiddenUntil ?? undefined;
+  const [revealDate, setRevealDate] = useState<Date | null | undefined>(
+    originalReveal,
+  );
   const surpriseInvalid =
-    revealDate !== undefined && !validRevealDate(revealDate);
+    revealDate !== undefined &&
+    revealDate !== originalReveal &&
+    !validRevealDate(revealDate);
 
   const [isRecurring, setIsRecurring] = useState(initialIsRecurring);
   const [customEndDate, setRecurringEndDate] = useState<Date | undefined>(
@@ -216,6 +234,12 @@ const AddTransactionModal: React.FC = () => {
   const isBaseAmountShown = currency !== defaultCurrency;
 
   const handleClose = () => {
+    if (privateEdit) {
+      privateEdit.onClose(false);
+
+      return;
+    }
+
     setTransactionId(null);
     setTransactionDraft(null);
     setIsCopyTransactionFlow(false);
@@ -308,7 +332,11 @@ const AddTransactionModal: React.FC = () => {
 
     try {
       const formData: TransactionFormData = {
-        hiddenUntil: revealDate ? revealAt(revealDate) : undefined,
+        ...(privateEdit && { accessToken: privateEdit.token }),
+        hiddenUntil:
+          revealDate && revealDate !== originalReveal
+            ? revealAt(revealDate)
+            : originalReveal,
         tagIds,
         date,
         currency,
@@ -353,6 +381,13 @@ const AddTransactionModal: React.FC = () => {
               : 'A transaction was added',
           }),
         );
+
+        if (privateEdit) {
+          requestTransactionsRefresh();
+          privateEdit.onClose(true);
+
+          return;
+        }
 
         if (!data) {
           setTransactions((rows) =>
@@ -424,6 +459,7 @@ const AddTransactionModal: React.FC = () => {
       category={category}
       currency={currency}
       isSubmitDisabled={isSaving || recurrenceInvalid || surpriseInvalid}
+      privateEdit={Boolean(privateEdit)}
       revealDate={revealDate}
       onRevealChange={
         isEditMode &&
