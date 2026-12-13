@@ -1,8 +1,15 @@
 'use server';
+import { isVisible } from '@/lib/surprises';
 import { db } from '@/lib/db';
 import { currentUser } from '@clerk/nextjs/server';
 import { TransactionType } from '@prisma/client';
-import { startOfMonth, endOfMonth, subMonths, subYears, format } from 'date-fns';
+import {
+  startOfMonth,
+  endOfMonth,
+  subMonths,
+  subYears,
+  format,
+} from 'date-fns';
 import { decryptFloat } from '@/lib/crypto';
 import { ExpenseCategory } from '@/constants/types';
 import { DATE_FORMATS } from '@/constants/constants';
@@ -13,6 +20,7 @@ interface CategoryForecast {
 }
 
 interface MonthlyForecast {
+  total?: number;
   categoryForecasts: CategoryForecast[];
   error?: string;
 }
@@ -47,8 +55,12 @@ async function getMonthlyForecast(): Promise<MonthlyForecast> {
     const lastMonthEndDate = endOfMonth(subMonths(now, 1));
 
     // Format dates the same way as getIncomeExpense
-    const oneYearAgoStart = new Date(format(oneYearAgoStartDate, DATE_FORMATS.YYYY_MM_DD));
-    const lastMonthEnd = new Date(format(lastMonthEndDate, DATE_FORMATS.YYYY_MM_DD));
+    const oneYearAgoStart = new Date(
+      format(oneYearAgoStartDate, DATE_FORMATS.YYYY_MM_DD),
+    );
+    const lastMonthEnd = new Date(
+      format(lastMonthEndDate, DATE_FORMATS.YYYY_MM_DD),
+    );
     // Get all expense transactions from last year
     // Include recurring transactions, exclude Others category and CCRepayment
     const transactions = await db.transaction.findMany({
@@ -82,7 +94,13 @@ async function getMonthlyForecast(): Promise<MonthlyForecast> {
     // Group transactions by category and calculate averages
     const categoryMap = new Map<string, number[]>();
 
+    let total = 0;
+
     processedTransactions.forEach((transaction) => {
+      total += transaction.amountDefaultCurrency;
+
+      if (!isVisible(transaction)) return;
+
       const category = transaction.category;
       const amount = Number(transaction.amountDefaultCurrency) || 0;
 
@@ -109,6 +127,7 @@ async function getMonthlyForecast(): Promise<MonthlyForecast> {
     categoryForecasts.sort((a, b) => b.averageAmount - a.averageAmount);
 
     return {
+      total: Math.round((total / MONTHS_IN_YEAR) * 100) / 100,
       categoryForecasts,
     };
   } catch (error) {
@@ -122,4 +141,3 @@ async function getMonthlyForecast(): Promise<MonthlyForecast> {
 }
 
 export default getMonthlyForecast;
-

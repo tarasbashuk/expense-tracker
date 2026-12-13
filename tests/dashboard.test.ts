@@ -245,3 +245,20 @@ test('planned expenses follow month-end rules instead of a previously clamped da
 
   expect(result.data!.monthlySummary.plannedExpense).toBe(30);
 });
+
+test('dashboard includes the surprise in totals and filters details before taking five rows', async () => {
+  records = [
+    transaction('2026-09-10', 42, { hiddenUntil: new Date(2026, 11, 25) }),
+  ];
+
+  const result = await getHomeDashboard();
+
+  expect(result.data?.monthlySummary.expense).toBe(42);
+  expect(queries[0].where).not.toHaveProperty('OR');
+  expect(queries[1]).toMatchObject({
+    take: 5,
+    where: {
+      OR: [{ hiddenUntil: null }, { hiddenUntil: { lte: new Date() } }],
+    },
+  });
+});

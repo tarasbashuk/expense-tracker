@@ -172,6 +172,7 @@ const transaction: Transaction = {
   recurringPaymentCount: null,
   recurringPaymentNumber: null,
   isCreditTransaction: false,
+  hiddenUntil: null,
   CCExpenseTransactionId: null,
 };
 

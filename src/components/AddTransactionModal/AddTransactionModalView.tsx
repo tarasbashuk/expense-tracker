@@ -1,10 +1,11 @@
 'use client';
+import { holidayOptions } from '@/lib/surprises';
 import { useCategoryCatalog } from '../categories/useCategoryCatalog';
 import { categoryOptions, isCustomCategory } from '@/lib/customCategories';
 import { CreditCardIcon } from '@/components/shared/icons';
 import ResponsiveDialog, { FormTitle } from '../shared/ResponsiveDialog';
 import { getNextPaymentDate, type RecurrenceEndMode } from '@/lib/recurrence';
-import { startOfDay } from 'date-fns';
+import { addDays, startOfDay } from 'date-fns';
 import TagsAndRecurrence from './TagsAndRecurrence';
 import TagPicker from '../tags/TagPicker';
 import {
@@ -51,6 +52,8 @@ interface Props {
   currency: Currency;
   isEditMode: boolean;
   isCopyMode?: boolean;
+  revealDate?: Date | null;
+  onRevealChange?: (date: Date | null | undefined) => void;
   isSubmitDisabled: boolean;
   isSaving?: boolean;
   saveError?: string;
@@ -99,6 +102,8 @@ const AddTransactionModalView: React.FC<Props> = ({
   isEditMode,
   isCopyMode = false,
   transactionType,
+  revealDate,
+  onRevealChange,
   isSubmitDisabled,
   isSaving = false,
   saveError,
@@ -450,6 +455,7 @@ const AddTransactionModalView: React.FC<Props> = ({
                       }}
                       control={
                         <Switch
+                          disabled={revealDate !== undefined}
                           checked={isRecurring || false}
                           onChange={handleIsRecurringChange}
                           inputProps={{ role: 'switch' }}
@@ -577,6 +583,62 @@ const AddTransactionModalView: React.FC<Props> = ({
                           />
                         )}
                       </Stack>
+                    </Grid>
+                  )}
+                  {onRevealChange && !isSeries && (
+                    <Grid item xs={12}>
+                      <Divider sx={{ mb: 1 }} />
+                      <FormControlLabel
+                        labelPlacement="start"
+                        sx={{
+                          width: '100%',
+                          mx: 0,
+                          justifyContent: 'space-between',
+                        }}
+                        label={formatMessage({ id: 'surprise.title' })}
+                        control={
+                          <Switch
+                            inputProps={{ role: 'switch' }}
+                            disabled={isRecurring || isSaving}
+                            checked={revealDate !== undefined}
+                            onChange={(_, checked) =>
+                              onRevealChange(checked ? null : undefined)
+                            }
+                          />
+                        }
+                      />
+                      {revealDate !== undefined && (
+                        <Stack spacing={1} mt={1}>
+                          <DatePicker
+                            label={formatMessage({ id: 'surprise.date' })}
+                            value={revealDate}
+                            onChange={onRevealChange}
+                            minDate={addDays(startOfDay(new Date()), 1)}
+                            format={DATE_FORMATS.YYYY_MM_DD}
+                            slotProps={{ textField: { required: true } }}
+                          />
+                          <Stack direction="row" flexWrap="wrap">
+                            {holidayOptions(new Date()).map((holiday) => (
+                              <Button
+                                key={holiday.id}
+                                size="small"
+                                onClick={() => onRevealChange(holiday.date)}
+                              >
+                                {formatMessage({ id: holiday.id })}
+                              </Button>
+                            ))}
+                          </Stack>
+                          <FormHelperText>
+                            {formatMessage(
+                              { id: 'surprise.hint' },
+                              {
+                                zone: Intl.DateTimeFormat().resolvedOptions()
+                                  .timeZone,
+                              },
+                            )}
+                          </FormHelperText>
+                        </Stack>
+                      )}
                     </Grid>
                   )}
                 </Grid>

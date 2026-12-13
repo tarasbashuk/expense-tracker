@@ -1,4 +1,5 @@
 'use server';
+import { visibleTransactions } from '@/lib/surprises';
 import { db } from '@/lib/db';
 import { auth } from '@clerk/nextjs/server';
 
@@ -17,6 +18,7 @@ async function deleteTransaction(transactionId: string): Promise<{
       await transactionDb.transaction.deleteMany({
         where: {
           CCExpenseTransactionId: transactionId,
+          ...visibleTransactions(),
           userId,
         },
       });
@@ -24,6 +26,7 @@ async function deleteTransaction(transactionId: string): Promise<{
       await transactionDb.transaction.delete({
         where: {
           id: transactionId,
+          ...visibleTransactions(),
           userId,
         },
       });

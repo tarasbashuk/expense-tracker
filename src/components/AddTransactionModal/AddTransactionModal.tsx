@@ -1,4 +1,5 @@
 'use client';
+import { revealAt, validRevealDate } from '@/lib/surprises';
 import { useRef, useState } from 'react';
 import Decimal from 'decimal.js';
 import { getLastPaymentDate, type RecurrenceEndMode } from '@/lib/recurrence';
@@ -165,6 +166,11 @@ const AddTransactionModal: React.FC = () => {
   const [isCreditTransaction, setIsCreditTransaction] = useState(
     initialIsCreditTransaction,
   );
+  // Undefined means off, null means waiting for a date.
+  const [revealDate, setRevealDate] = useState<Date | null>();
+  const surpriseInvalid =
+    revealDate !== undefined && !validRevealDate(revealDate);
+
   const [isRecurring, setIsRecurring] = useState(initialIsRecurring);
   const [customEndDate, setRecurringEndDate] = useState<Date | undefined>(
     initialRecurringEndDate,
@@ -294,7 +300,7 @@ const AddTransactionModal: React.FC = () => {
   // This is a rework of legacy implementaions from Brad Traversy cource,
   // TODO: think about using react-hook-form
   const clientAction = async () => {
-    if (saving.current || recurrenceInvalid) return;
+    if (saving.current || surpriseInvalid || recurrenceInvalid) return;
 
     saving.current = true;
     setIsSaving(true);
@@ -302,6 +308,7 @@ const AddTransactionModal: React.FC = () => {
 
     try {
       const formData: TransactionFormData = {
+        hiddenUntil: revealDate ? revealAt(revealDate) : undefined,
         tagIds,
         date,
         currency,
@@ -322,7 +329,7 @@ const AddTransactionModal: React.FC = () => {
         ? selectedTransaction?.id
         : undefined;
 
-      const { data, error } = await addUpdateTransaction(
+      const { data, hidden, error } = await addUpdateTransaction(
         formData,
         isBaseAmountShown,
         transactionId,
@@ -330,13 +337,14 @@ const AddTransactionModal: React.FC = () => {
 
       if (error) {
         setSaveError(
-          error.startsWith('tags.') ||
+          error.startsWith('surprise.') ||
+            error.startsWith('tags.') ||
             error.startsWith('customCategories.') ||
             error.startsWith('recurrence.')
             ? formatMessage({ id: error })
             : error,
         );
-      } else if (data) {
+      } else if (data || hidden) {
         toast.success(
           formatMessage({
             id: isEditMode ? 'addTransaction.saved' : 'addTransaction.added',
@@ -345,6 +353,16 @@ const AddTransactionModal: React.FC = () => {
               : 'A transaction was added',
           }),
         );
+
+        if (!data) {
+          setTransactions((rows) =>
+            rows.filter((row) => row.id !== transactionId),
+          );
+          requestTransactionsRefresh();
+          handleClose();
+
+          return;
+        }
 
         const isTrFromTheCurrentMonth = isSameMonth(
           data.date,
@@ -405,7 +423,15 @@ const AddTransactionModal: React.FC = () => {
       amount={amount}
       category={category}
       currency={currency}
-      isSubmitDisabled={isSaving || recurrenceInvalid}
+      isSubmitDisabled={isSaving || recurrenceInvalid || surpriseInvalid}
+      revealDate={revealDate}
+      onRevealChange={
+        isEditMode &&
+        (selectedTransaction?.isRecurring ||
+          selectedTransaction?.CCExpenseTransactionId)
+          ? undefined
+          : setRevealDate
+      }
       isSaving={isSaving}
       saveError={saveError}
       transactionType={transactionType}

@@ -15,6 +15,7 @@ export const transaction = (
   createdAt: new Date('2026-08-12T00:00:00Z'),
   updatedAt: new Date('2026-08-12T00:00:00Z'),
   isCreditTransaction: false,
+  hiddenUntil: null,
   isRecurring: false,
   recurringEndDate: null,
   isLastDayOfMonth: false,

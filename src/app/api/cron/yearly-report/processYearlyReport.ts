@@ -1,3 +1,4 @@
+import { isVisible } from '@/lib/surprises';
 import { customCategoryLabels } from '@/lib/customCategoryLabels';
 import { db } from '@/lib/db';
 import { startOfYear, endOfYear, subYears } from 'date-fns';
@@ -69,7 +70,9 @@ export async function processYearlyReportForUsers(users: User[]) {
       const avgIncomesPerMonth = totalIncomes / 12;
 
       // Group expenses by category
-      const expensesByCategory = expenses.reduce(
+      const visibleExpenses = expenses.filter(isVisible);
+      const visibleIncomes = incomes.filter(isVisible);
+      const expensesByCategory = visibleExpenses.reduce(
         (acc, t) => {
           const category = t.category;
           if (!acc[category]) {
@@ -84,7 +87,7 @@ export async function processYearlyReportForUsers(users: User[]) {
       );
 
       // Group incomes by category
-      const incomesByCategory = incomes.reduce(
+      const incomesByCategory = visibleIncomes.reduce(
         (acc, t) => {
           const category = t.category;
           if (!acc[category]) {
@@ -118,7 +121,7 @@ export async function processYearlyReportForUsers(users: User[]) {
         .sort((a, b) => b.total - a.total);
 
       // Top 10 expenses by amount
-      const topExpenses = expenses
+      const topExpenses = visibleExpenses
         .slice(0, 10)
         .map((t) => ({
           text: t.text,
@@ -129,7 +132,7 @@ export async function processYearlyReportForUsers(users: User[]) {
         }));
 
       // Top 10 incomes by amount
-      const topIncomes = incomes.slice(0, 10).map((t) => ({
+      const topIncomes = visibleIncomes.slice(0, 10).map((t) => ({
         text: t.text,
         amountDefaultCurrency: t.amountDefaultCurrency,
         currency: t.currency,
@@ -139,7 +142,7 @@ export async function processYearlyReportForUsers(users: User[]) {
 
       const categoryLabels = await customCategoryLabels(
         user.clerkUserId,
-        transactions,
+        transactions.filter(isVisible),
       );
 
       // Send yearly report email

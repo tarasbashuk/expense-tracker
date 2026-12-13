@@ -6,10 +6,10 @@ import {
   yearlyPresentation,
 } from '@/lib/statisticsPresentation';
 import { getYearlyStats } from '@/app/actions/getYearlyStats';
-import getTransactions from '@/app/actions/getTransactions';
+import readTransactions from '@/lib/readTransactions';
 import { TransactionCategory } from '@/constants/types';
 
-vi.mock('@/app/actions/getTransactions', () => ({ default: vi.fn() }));
+vi.mock('@/lib/readTransactions', () => ({ default: vi.fn() }));
 
 const now = new Date(2026, 9, 21);
 
@@ -66,14 +66,15 @@ test('empty and past years have finite scales and no incomplete month', () => {
 });
 
 test('yearly errors are propagated rather than displayed as zero totals', async () => {
-  vi.mocked(getTransactions).mockResolvedValue({ error: 'Database error' });
+  vi.mocked(readTransactions).mockResolvedValue({ error: 'Database error' });
 
   const result = await getYearlyStats(2026);
 
   expect(result).toEqual({ error: 'Database error' });
-  expect(getTransactions).toHaveBeenCalledWith(
+  expect(readTransactions).toHaveBeenCalledWith(
     '2026-01-01',
     '2026-12-31',
     true,
+    'totals',
   );
 });

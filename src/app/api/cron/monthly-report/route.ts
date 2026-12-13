@@ -1,3 +1,4 @@
+import { isVisible } from '@/lib/surprises';
 import { customCategoryLabels } from '@/lib/customCategoryLabels';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -138,7 +139,7 @@ export async function GET(request: NextRequest) {
           .slice(0, 5);
         const categoryLabels = await customCategoryLabels(
           user.clerkUserId,
-          readableTransactions,
+          readableTransactions.filter(isVisible),
         );
         const analysisInput = buildAnalysisInput(
           transactions,
