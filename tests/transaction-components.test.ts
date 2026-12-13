@@ -1010,3 +1010,22 @@ test.each([true, false])(
     expect(screen.getByText('Payment 3 of 10')).toBeTruthy();
   },
 );
+
+test.each([true, false])(
+  'desktop and mobile rows mark only revealed surprises (gift=%s)',
+  (gift) => {
+    const props = {
+      transaction: { ...transaction, hiddenUntil: gift ? new Date(0) : null },
+      handleEdit: vi.fn(),
+      handleCopy: vi.fn(),
+      handleDelete: vi.fn(),
+    };
+
+    renderWithIntl(createElement(TransactionItem, props));
+    renderWithIntl(createElement(MobileTransactionItem, props));
+
+    expect(screen.queryAllByRole('img', { name: 'Surprise' })).toHaveLength(
+      gift ? 2 : 0,
+    );
+  },
+);

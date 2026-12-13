@@ -1,5 +1,7 @@
 'use client';
 
+import { GiftIcon } from './shared/icons';
+import SurpriseMarker from '@/components/SurpriseMarker';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -168,7 +170,11 @@ function AccessDialog({ close }: { close: () => void }) {
       onClose={busy ? undefined : lock}
       aria-labelledby="access-title"
     >
-      <DialogTitle id="access-title">
+      <DialogTitle
+        id="access-title"
+        sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+      >
+        <GiftIcon />
         {message(grant ? 'list' : sent ? 'verify' : 'warning')}
       </DialogTitle>
       <DialogContent>
@@ -213,12 +219,20 @@ function AccessDialog({ close }: { close: () => void }) {
                   sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}
                 >
                   <Stack direction="row" justifyContent="space-between" gap={1}>
-                    <Typography
-                      fontWeight={600}
-                      sx={{ overflowWrap: 'anywhere' }}
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      spacing={1}
+                      minWidth={0}
                     >
-                      {row.text}
-                    </Typography>
+                      <SurpriseMarker />
+                      <Typography
+                        fontWeight={600}
+                        sx={{ overflowWrap: 'anywhere' }}
+                      >
+                        {row.text}
+                      </Typography>
+                    </Stack>
                     <Typography whiteSpace="nowrap">
                       {row.type === 'Expense' ? '−' : '+'}
                       {formatCurrency(row.amount, row.currency, { locale })}
@@ -318,7 +332,11 @@ export default function SurpriseAccess() {
 
   return (
     <>
-      <Button color="inherit" onClick={() => setOpen(true)}>
+      <Button
+        startIcon={<GiftIcon />}
+        color="inherit"
+        onClick={() => setOpen(true)}
+      >
         {formatMessage({ id: 'surprise.list' })}
       </Button>
       {open && <AccessDialog close={() => setOpen(false)} />}

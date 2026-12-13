@@ -1,4 +1,5 @@
 'use client';
+import SurpriseMarker from '@/components/SurpriseMarker';
 import RecurringPaymentLabel from '@/components/RecurringPaymentLabel';
 import { RepeatIcon } from '@/components/shared/icons';
 import TagBadges from './tags/TagBadges';
@@ -130,6 +131,7 @@ const TransactionItem: FC<Props> = ({
               >
                 {text}
               </Typography>
+              {transaction.hiddenUntil && <SurpriseMarker />}
               {isRecurring && (
                 <Tooltip title={recurringTooltip} arrow>
                   <RepeatIcon

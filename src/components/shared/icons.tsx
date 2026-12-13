@@ -13,6 +13,7 @@ import {
   Info,
   TriangleAlert,
   CreditCard,
+  Gift,
   Repeat2,
   List,
   Table2,
@@ -109,6 +110,7 @@ export const PieChartIcon = createIcon(ChartPie);
 export const DonutSmallIcon = PieChartIcon;
 export const BarChartIcon = createIcon(ChartColumn);
 export const CreditCardIcon = createIcon(CreditCard);
+export const GiftIcon = createIcon(Gift);
 export const RepeatIcon = createIcon(Repeat2);
 export const ViewListIcon = createIcon(List);
 export const TableViewIcon = createIcon(Table2);

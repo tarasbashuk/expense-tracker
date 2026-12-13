@@ -2,7 +2,11 @@
 import { holidayOptions } from '@/lib/surprises';
 import { useCategoryCatalog } from '../categories/useCategoryCatalog';
 import { categoryOptions, isCustomCategory } from '@/lib/customCategories';
-import { CreditCardIcon } from '@/components/shared/icons';
+import {
+  CreditCardIcon,
+  GiftIcon,
+  RepeatIcon,
+} from '@/components/shared/icons';
 import ResponsiveDialog, { FormTitle } from '../shared/ResponsiveDialog';
 import { getNextPaymentDate, type RecurrenceEndMode } from '@/lib/recurrence';
 import { addDays, startOfDay } from 'date-fns';
@@ -465,13 +469,20 @@ const AddTransactionModalView: React.FC<Props> = ({
                         />
                       }
                       label={
-                        <span>
-                          <span aria-hidden="true">🔄 </span>
-                          <FormattedMessage
-                            id="addTransaction.recurring"
-                            defaultMessage="Recurring (monthly)"
-                          />
-                        </span>
+                        <Stack
+                          component="span"
+                          direction="row"
+                          alignItems="center"
+                          spacing={1}
+                        >
+                          <RepeatIcon fontSize="small" />
+                          <span>
+                            <FormattedMessage
+                              id="addTransaction.recurring"
+                              defaultMessage="Recurring (monthly)"
+                            />
+                          </span>
+                        </Stack>
                       }
                     />
                   </Grid>
@@ -601,7 +612,19 @@ const AddTransactionModalView: React.FC<Props> = ({
                           mx: 0,
                           justifyContent: 'space-between',
                         }}
-                        label={formatMessage({ id: 'surprise.title' })}
+                        label={
+                          <Stack
+                            component="span"
+                            direction="row"
+                            alignItems="center"
+                            spacing={1}
+                          >
+                            <GiftIcon fontSize="small" />
+                            <span>
+                              {formatMessage({ id: 'surprise.title' })}
+                            </span>
+                          </Stack>
+                        }
                         control={
                           <Switch
                             inputProps={{ role: 'switch' }}
