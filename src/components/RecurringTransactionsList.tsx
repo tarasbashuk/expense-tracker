@@ -197,7 +197,12 @@ const RecurringTransactionsList = () => {
                   <Typography variant="body2">
                     {getLabel(item.category as any)}
                   </Typography>
-                  <Typography variant="body2" fontWeight="medium">
+                  <Typography
+                    variant="body2"
+                    noWrap
+                    sx={{ flexShrink: 0 }}
+                    fontWeight="medium"
+                  >
                     {formatCurrency(item.averageAmount)}
                   </Typography>
                 </Box>
@@ -219,7 +224,11 @@ const RecurringTransactionsList = () => {
               </Typography>
               <Typography
                 variant="h5"
-                sx={{ color: red[500], fontWeight: 'bold' }}
+                sx={{
+                  color: red[500],
+                  fontWeight: 'bold',
+                  whiteSpace: 'nowrap',
+                }}
               >
                 {formatCurrency(
                   forecast.total ??
@@ -281,7 +290,11 @@ const RecurringTransactionsList = () => {
                 </Typography>
                 <Typography
                   variant="h5"
-                  sx={{ color: red[500], fontWeight: 'bold' }}
+                  sx={{
+                    color: red[500],
+                    fontWeight: 'bold',
+                    whiteSpace: 'nowrap',
+                  }}
                 >
                   {formatCurrency(totalExpense)}
                 </Typography>
