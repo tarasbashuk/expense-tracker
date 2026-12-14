@@ -11,14 +11,10 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import { DatePicker } from '@mui/x-date-pickers';
+import LocalizedPickers from '@/components/shared/LocalizedPickers';
 import { format } from 'date-fns';
 import { enUS as enUSDateFns, uk } from 'date-fns/locale';
-import {
-  enUS as enUSPickers,
-  ukUA as ukUAPickers,
-} from '@mui/x-date-pickers/locales';
 import { useIntl } from 'react-intl';
 import { selectedSegmentStyles } from '../history/tokens';
 import PeriodNavigation, { periodCellStyles } from './PeriodNavigation';
@@ -133,14 +129,7 @@ const DatePeriodFilter = ({
   };
 
   return (
-    <LocalizationProvider
-      dateAdapter={AdapterDateFns}
-      adapterLocale={locale === 'uk-UA' ? uk : enUSDateFns}
-      localeText={
-        (locale === 'uk-UA' ? ukUAPickers : enUSPickers).components
-          .MuiLocalizationProvider.defaultProps.localeText
-      }
-    >
+    <LocalizedPickers>
       <Stack
         spacing={toolbarGrid ? 0 : 1.25}
         direction={horizontal ? { xs: 'column', sm: 'row' } : 'column'}
@@ -307,7 +296,7 @@ const DatePeriodFilter = ({
           </Button>
         </DialogActions>
       </ResponsiveDialog>
-    </LocalizationProvider>
+    </LocalizedPickers>
   );
 };
 

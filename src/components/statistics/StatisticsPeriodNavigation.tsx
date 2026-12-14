@@ -3,10 +3,7 @@
 import { useState } from 'react';
 import { Button, DialogActions, DialogContent } from '@mui/material';
 import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { enUS, uk } from 'date-fns/locale';
-import { enUS as enUSPickers, ukUA } from '@mui/x-date-pickers/locales';
+import LocalizedPickers from '@/components/shared/LocalizedPickers';
 import { useIntl } from 'react-intl';
 import { MIN_YEAR, MAX_YEAR } from '@/constants/constants';
 import PeriodNavigation, { periodCellStyles } from '../shared/PeriodNavigation';
@@ -71,14 +68,7 @@ export default function StatisticsPeriodNavigation({
           {formatMessage({ id: 'stats.monthAndYear' })}
         </FormTitle>
         <DialogContent sx={{ px: 1 }}>
-          <LocalizationProvider
-            dateAdapter={AdapterDateFns}
-            adapterLocale={locale === 'uk-UA' ? uk : enUS}
-            localeText={
-              (locale === 'uk-UA' ? ukUA : enUSPickers).components
-                .MuiLocalizationProvider.defaultProps.localeText
-            }
-          >
+          <LocalizedPickers>
             <DateCalendar
               value={draft}
               onChange={setDraft}
@@ -88,7 +78,7 @@ export default function StatisticsPeriodNavigation({
               maxDate={maxDate}
               sx={{ width: '100%', maxWidth: 320 }}
             />
-          </LocalizationProvider>
+          </LocalizedPickers>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setOpen(false)}>

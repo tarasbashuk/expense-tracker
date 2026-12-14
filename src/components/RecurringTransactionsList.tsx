@@ -1,11 +1,13 @@
 'use client';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import useDeleteConfirmation from '@/components/shared/useDeleteConfirmation';
+import { useEffect, useState, useCallback } from 'react';
 import { toast } from '@/lib/toast';
 import {
   Box,
   Card,
   CardContent,
   CircularProgress,
+  Divider,
   List,
   Typography,
   Alert,
@@ -20,9 +22,9 @@ import TransactionItem from '@/components/TransactionItem';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { useTransactions } from '@/context/TranasctionsContext';
 import deleteTransaction from '@/app/actions/deleteTransaction';
-import { useMediaQueries } from '@/lib/useMediaQueries';
+import HistoryHeaderActions from './history/HistoryHeaderActions';
+import { pageHeaderStyles, pageStyles } from './history/tokens';
 import { useCategoryI18n } from '@/lib/useCategoryI18n';
-import { Divider } from '@mui/material';
 
 interface CategoryForecast {
   category: string;
@@ -41,78 +43,62 @@ const RecurringTransactionsList = () => {
   const showForecast =
     forecast &&
     (Boolean(forecast.total) || forecast.categoryForecasts.length > 0);
-  const { locale, formatMessage } = useIntl();
-  const { isExtraSmall, isSmall } = useMediaQueries();
+  const { locale } = useIntl();
   const { getLabel } = useCategoryI18n();
   const {
     setTransactionId,
     setIsTransactionModalOpen,
-    isTransactionModalOpen,
+    transactionsRefreshKey,
+    requestTransactionsRefresh,
     setTransactions: setContextTransactions,
-    transactionId,
   } = useTransactions();
 
-  // Track if modal was opened for editing (to refresh after save)
-  const wasEditingRef = useRef(false);
+  useEffect(() => {
+    let active = true;
 
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
-    const [transactionsResult, forecastResult] = await Promise.all([
-      getRecurringTransactions(),
-      getMonthlyForecast(),
-    ]);
+    const fetchData = async () => {
+      setIsLoading(true);
+      setError('');
 
-    if (transactionsResult.error) {
-      setError(transactionsResult.error);
-    } else {
-      const fetchedTransactions = transactionsResult.transactions || [];
-      setTransactions(fetchedTransactions);
-      // Update context so AddTransactionModal can find the transaction for editing
-      setContextTransactions(fetchedTransactions);
-      setTotalExpense(transactionsResult.totalExpense || 0);
-    }
+      const [transactionsResult, forecastResult] = await Promise.all([
+        getRecurringTransactions(),
+        getMonthlyForecast(),
+      ]);
 
-    if (!forecastResult.error) {
-      setForecast({
-        total: forecastResult.total,
-        categoryForecasts: forecastResult.categoryForecasts,
+      if (!active) return;
+
+      if (transactionsResult.error) {
+        setError(transactionsResult.error);
+      } else {
+        const fetchedTransactions = transactionsResult.transactions || [];
+        setTransactions(fetchedTransactions);
+        // Update context so AddTransactionModal can find the transaction for editing
+        setContextTransactions(fetchedTransactions);
+        setTotalExpense(transactionsResult.totalExpense || 0);
+      }
+
+      if (forecastResult.error) {
+        setForecast(null);
+      } else {
+        setForecast({
+          total: forecastResult.total,
+          categoryForecasts: forecastResult.categoryForecasts,
+        });
+      }
+    };
+
+    fetchData()
+      .catch(() => {
+        if (active) setError('Database error');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
       });
-    }
 
-    setIsLoading(false);
-  }, [setContextTransactions]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  // Track when modal opens for editing
-  useEffect(() => {
-    if (isTransactionModalOpen && transactionId) {
-      wasEditingRef.current = true;
-    }
-  }, [isTransactionModalOpen, transactionId]);
-
-  // Refresh data when modal closes after editing
-  useEffect(() => {
-    if (
-      !isTransactionModalOpen &&
-      wasEditingRef.current &&
-      transactions.length > 0
-    ) {
-      // Modal was closed after editing, refresh data
-      wasEditingRef.current = false;
-      const timer = setTimeout(() => {
-        fetchData();
-      }, 500); // Small delay to ensure save is complete
-
-      return () => clearTimeout(timer);
-    }
-
-    if (!isTransactionModalOpen) {
-      wasEditingRef.current = false;
-    }
-  }, [isTransactionModalOpen, fetchData, transactions.length]);
+    return () => {
+      active = false;
+    };
+  }, [setContextTransactions, transactionsRefreshKey]);
 
   const handleEdit = useCallback(
     (transactionId: string) => {
@@ -122,44 +108,20 @@ const RecurringTransactionsList = () => {
     [setTransactionId, setIsTransactionModalOpen],
   );
 
-  const handleDelete = useCallback(
-    async (transactionId: string) => {
-      const confirmed = window.confirm(
-        formatMessage({
-          id: 'transactions.deleteConfirm',
-          defaultMessage: 'Are you sure you want to delete this transaction?',
-        }),
-      );
-
-      if (!confirmed) return;
-
-      const { message, error } = await deleteTransaction(transactionId);
+  const { requestDelete, dialog } = useDeleteConfirmation(
+    transactions,
+    async ({ id }) => {
+      const { message, error } = await deleteTransaction(id);
 
       if (error) {
-        return toast.error(error);
+        toast.error(error);
+
+        return;
       }
 
       toast.success(message);
-      // Remove from local state
-      setTransactions((prevTrans) =>
-        prevTrans.filter((trans) => trans.id !== transactionId),
-      );
-      // Recalculate total
-      setTotalExpense((prevTotal) => {
-        const deletedTransaction = transactions.find(
-          (t) => t.id === transactionId,
-        );
-
-        if (deletedTransaction?.amountDefaultCurrency) {
-          return (
-            prevTotal - (deletedTransaction.amountDefaultCurrency as number)
-          );
-        }
-
-        return prevTotal;
-      });
+      requestTransactionsRefresh();
     },
-    [setTransactions, formatMessage, transactions],
   );
 
   if (isLoading) {
@@ -187,30 +149,15 @@ const RecurringTransactionsList = () => {
     );
   }
 
-  const currentDate = new Date();
-
-  const currentMonthFormatted = new Intl.DateTimeFormat(
-    locale === 'uk-UA' ? 'uk-UA' : 'en-US',
-    { month: 'long', year: 'numeric' },
-  ).format(currentDate);
+  const currentMonthFormatted = new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
 
   return (
-    <Box
-      sx={{
-        width: '100%',
-      }}
-    >
+    <Box>
+      {dialog}
       <Box sx={{ mb: 3 }}>
-        <Typography
-          variant={isExtraSmall || isSmall ? 'h5' : 'h4'}
-          component="h1"
-          gutterBottom
-        >
-          <FormattedMessage
-            id="recurring.title"
-            defaultMessage="Recurring Transactions"
-          />
-        </Typography>
         <Typography variant="body1" color="text.secondary" gutterBottom>
           <FormattedMessage
             id="recurring.description"
@@ -250,7 +197,12 @@ const RecurringTransactionsList = () => {
                   <Typography variant="body2">
                     {getLabel(item.category as any)}
                   </Typography>
-                  <Typography variant="body2" fontWeight="medium">
+                  <Typography
+                    variant="body2"
+                    noWrap
+                    sx={{ flexShrink: 0 }}
+                    fontWeight="medium"
+                  >
                     {formatCurrency(item.averageAmount)}
                   </Typography>
                 </Box>
@@ -272,7 +224,11 @@ const RecurringTransactionsList = () => {
               </Typography>
               <Typography
                 variant="h5"
-                sx={{ color: red[500], fontWeight: 'bold' }}
+                sx={{
+                  color: red[500],
+                  fontWeight: 'bold',
+                  whiteSpace: 'nowrap',
+                }}
               >
                 {formatCurrency(
                   forecast.total ??
@@ -315,7 +271,7 @@ const RecurringTransactionsList = () => {
                     key={transaction.id}
                     transaction={transaction}
                     handleEdit={handleEdit}
-                    handleDelete={handleDelete}
+                    handleDelete={requestDelete}
                   />
                 ))}
               </List>
@@ -334,7 +290,11 @@ const RecurringTransactionsList = () => {
                 </Typography>
                 <Typography
                   variant="h5"
-                  sx={{ color: red[500], fontWeight: 'bold' }}
+                  sx={{
+                    color: red[500],
+                    fontWeight: 'bold',
+                    whiteSpace: 'nowrap',
+                  }}
                 >
                   {formatCurrency(totalExpense)}
                 </Typography>
@@ -347,4 +307,25 @@ const RecurringTransactionsList = () => {
   );
 };
 
-export default RecurringTransactionsList;
+export default function RecurringTransactionsPage() {
+  return (
+    <Box component="section" sx={pageStyles}>
+      <Box sx={pageHeaderStyles}>
+        <Typography
+          variant="h4"
+          component="h1"
+          sx={{
+            minWidth: 0,
+            fontSize: { xs: 20, sm: 34 },
+            fontWeight: 600,
+            lineHeight: 1.2,
+          }}
+        >
+          <FormattedMessage id="recurring.title" />
+        </Typography>
+        <HistoryHeaderActions />
+      </Box>
+      <RecurringTransactionsList />
+    </Box>
+  );
+}

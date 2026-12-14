@@ -6,6 +6,7 @@
  * Usage: node scripts/backup-db-prisma.js [description]
  */
 
+import { selectPgDump } from './pg-dump.js';
 import { PrismaClient } from '@prisma/client';
 import { execFileSync } from 'node:child_process';
 import { readBackupData, validateBackupData } from './backup-data.js';
@@ -73,13 +74,23 @@ async function createSQLBackup() {
     return false;
   }
 
+  const client = selectPgDump();
+
+  if (!client) {
+    console.warn('⚠️  No usable pg_dump found. Continuing with JSON backup.');
+
+    return false;
+  }
+
   try {
-    console.log('📄 Creating SQL backup...');
-    const output = fs.openSync(sqlBackupFile, 'w');
+    console.log(
+      `📄 Creating SQL backup using ${client.executable} (${client.version})...`,
+    );
+    const output = fs.openSync(sqlBackupFile, 'w', 0o600);
 
     try {
       execFileSync(
-        'pg_dump',
+        client.executable,
         [
           '--dbname',
           DATABASE_URL,
@@ -103,7 +114,7 @@ async function createSQLBackup() {
     return true;
   } catch {
     console.warn(
-      '⚠️  SQL backup failed (this is OK if pg_dump version mismatch):',
+      '⚠️  SQL backup failed. Check server compatibility and connectivity.',
     );
     console.warn(
       '   You can restore from JSON backup using: node scripts/restore-db-prisma.js',
@@ -130,7 +141,9 @@ async function createJSONBackup() {
     };
 
     // Write to file
-    fs.writeFileSync(jsonBackupFile, JSON.stringify(backup, null, 2));
+    fs.writeFileSync(jsonBackupFile, JSON.stringify(backup, null, 2), {
+      mode: 0o600,
+    });
 
     // Get file size
     const stats = fs.statSync(jsonBackupFile);

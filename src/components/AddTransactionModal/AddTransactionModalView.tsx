@@ -36,7 +36,7 @@ import {
   Switch,
 } from '@mui/material';
 
-import { CURRENCY_SYMBOL_MAP, DATE_FORMATS } from '@/constants/constants';
+import { CURRENCY_SYMBOL_MAP } from '@/constants/constants';
 import { Currency, TransactionType } from '@prisma/client';
 import { TransactionCategory } from '@/constants/types';
 import CategoryIcon from '../history/CategoryIcon';
@@ -263,7 +263,6 @@ const AddTransactionModalView: React.FC<Props> = ({
                 name="date"
                 value={date}
                 onChange={handleDateChange}
-                format={DATE_FORMATS.YYYY_MM_DD}
                 slotProps={{
                   textField: {
                     fullWidth: true,
@@ -595,7 +594,6 @@ const AddTransactionModalView: React.FC<Props> = ({
                             value={recurringEndDate || null}
                             onChange={handleRecurringEndDateChange}
                             minDate={date}
-                            format={DATE_FORMATS.YYYY_MM_DD}
                             slotProps={{ textField: { required: true } }}
                           />
                         )}
@@ -647,7 +645,6 @@ const AddTransactionModalView: React.FC<Props> = ({
                                 ? startOfDay(new Date())
                                 : addDays(startOfDay(new Date()), 1)
                             }
-                            format={DATE_FORMATS.YYYY_MM_DD}
                             slotProps={{ textField: { required: true } }}
                           />
                           <Stack direction="row" flexWrap="wrap" gap={1}>

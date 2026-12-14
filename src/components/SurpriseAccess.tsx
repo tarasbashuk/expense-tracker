@@ -16,8 +16,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import LocalizedPickers from '@/components/shared/LocalizedPickers';
 import { useIntl } from 'react-intl';
 import {
   closeSurpriseAccess,
@@ -153,7 +152,7 @@ function AccessDialog({ close }: { close: () => void }) {
 
   if (editing && grant) {
     return (
-      <LocalizationProvider dateAdapter={AdapterDateFns}>
+      <LocalizedPickers>
         <AddTransactionModal
           privateEdit={{
             transaction: editing,
@@ -165,7 +164,7 @@ function AccessDialog({ close }: { close: () => void }) {
             },
           }}
         />
-      </LocalizationProvider>
+      </LocalizedPickers>
     );
   }
 
