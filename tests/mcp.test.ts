@@ -245,11 +245,36 @@ it('includes unrevealed expenses in app totals only', async () => {
   }
 });
 
-it('limits breakdowns, lists and forecasts to visible owner data', async () => {
+it('uses the app forecast total while withholding unrevealed categories', async () => {
+  findMany.mockResolvedValue([
+    { category: 'rent', amountDefaultCurrency: 120, hiddenUntil: null },
+    {
+      category: 'private',
+      amountDefaultCurrency: 60,
+      hiddenUntil: new Date(Date.now() + 86400000),
+    },
+  ]);
+
+  const forecast = await call('get_monthly_forecast');
+
+  expect(forecast.monthlyAverage).toBe('15.00');
+  expect(forecast.categories).toEqual([
+    { label: 'Expense/rent', amount: '10.00' },
+  ]);
+  expect(findMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({
+        userId: grant.subject,
+        type: 'Expense',
+      }),
+    }),
+  );
+});
+
+it('limits breakdowns and lists to visible owner data', async () => {
   const summary = await call('get_summary', period);
   const balance = await call('get_balance');
   const stats = await call('get_category_stats', period);
-  const forecast = await call('get_monthly_forecast');
 
   findMany.mockResolvedValue([]);
 
@@ -259,8 +284,7 @@ it('limits breakdowns, lists and forecasts to visible owner data', async () => {
   expect(summary.net).toBe('-3.00');
   expect(balance.balance).toBe('7.00');
   expect(stats.categories[0].amount).toBe('3.00');
-  expect(forecast.monthlyAverage).toBe('0.25');
-  expect(findMany).toHaveBeenCalledTimes(6);
+  expect(findMany).toHaveBeenCalledTimes(5);
 
   for (const [query] of findMany.mock.calls.slice(2)) {
     expect(query.where).toMatchObject({

@@ -17,11 +17,13 @@ The stateless Streamable HTTP endpoint accepts one dedicated Clerk OAuth client 
 
 4. Deploy. Verify that GET `/.well-known/oauth-protected-resource/api/mcp` returns the expected resource and issuer. An unauthenticated POST to `/api/mcp` should return 401 with a WWW-Authenticate challenge. A browser GET to the MCP endpoint itself is unsupported.
 5. In ChatGPT developer mode create a private app using `https://tracker.example.com/api/mcp` on your domain. Choose OAuth with the pre-registered client credentials from Clerk. Enter the secret only in the ChatGPT OAuth setup. Automatic client registration would issue a different client ID and the server would reject it.
-6. Connect using the same Google account. Verify that seven tools appear. Ask for last month's totals, compare with visible history, then check a paginated transaction query. A different Clerk account should receive 403. Revoke the grant in Clerk to stop access.
+6. Connect using the same Google account. Verify that seven tools appear. Ask for last month's totals, compare with the dashboard, then check a paginated transaction query. A different Clerk account should receive 403. Revoke the grant in Clerk to stop access.
 
 ## What ChatGPT receives
 
-Tool results become available to ChatGPT, including decrypted transaction descriptions for list requests. Use summary tools when descriptions are unnecessary. No tool writes to the database. All seven tools exclude hidden Surprise rows and credit transfers, so balances can differ from the dashboard until reveals.
+Tool results become available to ChatGPT, including decrypted transaction descriptions for list requests. Use summary tools when descriptions are unnecessary. No tool writes to the database. Balance, summaries without a category and the forecast total include unrevealed amounts just like the app. Lists and category results are visible-only. Comparing them can reveal aggregate differences. Only discuss surprises marked revealedSurprise by the server.
+
+- `get_app_context` provides ledger rules, currency, credit tracking settings, categories and tag names.
 
 - `get_balance` includes the initial amount and all recorded activity.
 - `get_summary`, `get_category_stats` and `get_transactions` require inclusive YYYY-MM-DD start and end dates. Optional filters are exact category and type (Income or Expense). Transaction pages default to 50 rows, up to 100. Pass nextOffset as offset until null.

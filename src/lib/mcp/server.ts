@@ -47,7 +47,7 @@ const reports = [
   ],
   [
     'get_monthly_forecast',
-    'Visible expenses over the last 12 complete UTC months divided by 12, including zero months and excluding Others. Historical estimate, not remaining bills.',
+    'App forecast total includes all eligible expenses. Category averages only include visible rows. Expenses over the last 12 complete UTC months divided by 12, including zero months and excluding Others. Historical estimate, not remaining bills.',
     empty,
   ],
 ] as const;
