@@ -170,6 +170,51 @@ it('explains ledger semantics on initialization and returns only owner context',
   expect(findMany).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['2026-01-15T09:59:59.999Z', false],
+  ['2026-01-15T10:00:00.000Z', true],
+  ['2026-01-15T10:00:00.001Z', true],
+] as const)(
+  'uses server time for surprise visibility at %s',
+  async (now, revealed) => {
+    const hiddenUntil = new Date('2026-01-15T10:00:00Z');
+    const row = {
+      hiddenUntil,
+      date: new Date(period.start),
+      text: 'Surprise',
+      amount: 5,
+      amountDefaultCurrency: 5,
+    };
+
+    findMany.mockImplementation(({ where, select }) => {
+      const cutoff = where.AND[0].OR[1].hiddenUntil.lte;
+
+      return hiddenUntil <= cutoff
+        ? [{ ...row, hiddenUntil: select.hiddenUntil ? hiddenUntil : null }]
+        : [];
+    });
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(now));
+
+    try {
+      const result = await call('get_transactions', period);
+
+      expect(result.transactions).toHaveLength(revealed ? 1 : 0);
+
+      if (revealed) {
+        expect(result.transactions[0]).toMatchObject({
+          revealedSurprise: true,
+          text: 'Surprise',
+        });
+        expect(result.transactions[0]).not.toHaveProperty('hiddenUntil');
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
 it('includes unrevealed expenses in app totals only', async () => {
   const visible = {
     type: 'Expense',

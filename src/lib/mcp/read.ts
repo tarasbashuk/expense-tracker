@@ -98,6 +98,7 @@ export async function readReport(
       amountDefaultCurrency: true,
       category: !appTotals,
       type: true,
+      hiddenUntil: list,
       text: list || recurring,
       amount: list || recurring,
       currency: list || recurring,
@@ -122,6 +123,7 @@ export async function readReport(
       nextOffset: list && rows.length > limit ? offset + limit : null,
       transactions: page.map((row) => ({
         date: row.date.toISOString().slice(0, 10),
+        ...(list && row.hiddenUntil && { revealedSurprise: true }),
         text: key ? decrypt(row.text, key) : row.text,
         type: row.type,
         category: row.category,
