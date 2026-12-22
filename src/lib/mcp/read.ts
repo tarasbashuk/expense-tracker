@@ -3,6 +3,7 @@ import Decimal from 'decimal.js';
 import { ExpenseCategory, IncomeCategory } from '@/constants/types';
 import { decrypt, decryptFloat } from '@/lib/crypto';
 import { db } from '@/lib/db';
+import { readMonthlyForecast } from '@/lib/monthlyForecast';
 import { hasRemainingPayments } from '@/lib/recurrence';
 import { visibleTransactions } from '@/lib/surprises';
 
@@ -56,29 +57,44 @@ export async function readReport(
   }
 
   const decode = (value: number) => (key ? decryptFloat(value, key) : value);
-  const forecast = report === 'get_monthly_forecast';
+
+  if (report === 'get_monthly_forecast') {
+    const forecast = await readMonthlyForecast(userId, decode);
+
+    return {
+      currency,
+      monthlyAverage: forecast.total.toFixed(2),
+      categories: forecast.categoryForecasts.map(
+        ({ category, averageAmount }) => ({
+          label: 'Expense/' + category,
+          amount: averageAmount.toFixed(2),
+        }),
+      ),
+    };
+  }
+
   const recurring = report === 'get_recurring_transactions';
   const list = report === 'get_transactions';
+  const appTotals =
+    report === 'get_balance' || (report === 'get_summary' && !filters.category);
+  const grouped = report === 'get_category_stats';
   const limit = filters.limit ?? 50;
   const offset = filters.offset ?? 0;
   const excluded = [IncomeCategory.CreditReceived, ExpenseCategory.CCRepayment];
 
-  if (forecast) excluded.push(ExpenseCategory.Others);
-
-  const date =
-    forecast || recurring
-      ? previousMonths(forecast ? 12 : 1)
-      : filters.start && filters.end
-        ? { gte: new Date(filters.start), lte: new Date(filters.end) }
-        : undefined;
+  const date = recurring
+    ? previousMonths(1)
+    : filters.start && filters.end
+      ? { gte: new Date(filters.start), lte: new Date(filters.end) }
+      : undefined;
 
   const rows = await db.transaction.findMany({
     where: {
       userId,
       date,
-      type: forecast || recurring ? 'Expense' : filters.type,
+      type: recurring ? 'Expense' : filters.type,
       category: { equals: filters.category, notIn: excluded },
-      AND: [visibleTransactions()],
+      ...(!appTotals && { AND: [visibleTransactions()] }),
       ...(recurring && {
         isRecurring: true,
         OR: [
@@ -93,8 +109,9 @@ export async function readReport(
     },
     select: {
       amountDefaultCurrency: true,
-      category: true,
+      category: !appTotals,
       type: true,
+      hiddenUntil: list,
       text: list || recurring,
       amount: list || recurring,
       currency: list || recurring,
@@ -119,6 +136,7 @@ export async function readReport(
       nextOffset: list && rows.length > limit ? offset + limit : null,
       transactions: page.map((row) => ({
         date: row.date.toISOString().slice(0, 10),
+        ...(list && row.hiddenUntil && { revealedSurprise: true }),
         text: key ? decrypt(row.text, key) : row.text,
         type: row.type,
         category: row.category,
@@ -140,9 +158,12 @@ export async function readReport(
 
   for (const row of rows) {
     const amount = new Decimal(decode(row.amountDefaultCurrency));
-    const label = row.type + '/' + row.category;
 
-    groups.set(label, amount.plus(groups.get(label) ?? 0));
+    if (grouped) {
+      const label = row.type + '/' + row.category;
+
+      groups.set(label, amount.plus(groups.get(label) ?? 0));
+    }
 
     if (row.type === 'Income') {
       income = income.plus(amount);
@@ -157,27 +178,30 @@ export async function readReport(
     const initial =
       settings.initialAmount == null ? 0 : decode(settings.initialAmount);
 
-    return { currency, balance: net.plus(initial).toFixed(2) };
+    return {
+      currency,
+      initialAmount: new Decimal(initial).toFixed(2),
+      balance: net.plus(initial).toFixed(2),
+    };
   }
 
   if (report === 'get_summary') {
     return {
       currency,
+      scope: appTotals ? 'all' : 'visible',
       income: income.toFixed(2),
       expenses: expenses.toFixed(2),
       net: net.toFixed(2),
     };
   }
 
-  const divisor = forecast ? 12 : 1;
   const categories = Array.from(groups, ([label, total]) => ({
     label,
-    amount: total.div(divisor).toFixed(2),
+    amount: total.toFixed(2),
   }));
 
   return {
     currency,
     categories,
-    ...(forecast && { monthlyAverage: expenses.div(12).toFixed(2) }),
   };
 }
