@@ -3,12 +3,16 @@ import { POST } from '@/app/api/mcp/route';
 import { GET } from '@/app/.well-known/oauth-protected-resource/api/mcp/route';
 import { encrypt, encryptFloat } from '@/lib/crypto';
 
-const { verify, findMany, settings, getUser } = vi.hoisted(() => ({
-  verify: vi.fn(),
-  findMany: vi.fn(),
-  settings: vi.fn(),
-  getUser: vi.fn(),
-}));
+const { verify, findMany, settings, getUser, categories, tags } = vi.hoisted(
+  () => ({
+    categories: vi.fn(),
+    tags: vi.fn(),
+    verify: vi.fn(),
+    findMany: vi.fn(),
+    settings: vi.fn(),
+    getUser: vi.fn(),
+  }),
+);
 
 vi.mock('@clerk/nextjs/server', () => ({
   clerkClient: async () => ({
@@ -18,7 +22,12 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 
 vi.mock('@/lib/db', () => ({
-  db: { transaction: { findMany }, settings: { findUniqueOrThrow: settings } },
+  db: {
+    customCategory: { findMany: categories },
+    tag: { findMany: tags },
+    transaction: { findMany },
+    settings: { findUniqueOrThrow: settings },
+  },
 }));
 
 const grant = {
@@ -101,13 +110,13 @@ it.each([
   expect(settings).not.toHaveBeenCalled();
 });
 
-it('lists six read-only tools', async () => {
+it('lists seven read-only tools', async () => {
   const response = await rpc('tools/list');
   const { result } = await response.json();
 
-  expect(result.tools).toHaveLength(6);
+  expect(result.tools).toHaveLength(7);
   expect(result.tools).toEqual(
-    Array(6).fill(
+    Array(7).fill(
       expect.objectContaining({
         annotations: expect.objectContaining({ readOnlyHint: true }),
       }),
@@ -131,7 +140,67 @@ it('rejects owner overrides and backwards dates', async () => {
   }
 });
 
-it('scopes every report to visible owner data', async () => {
+it('explains ledger semantics on initialization and returns only owner context', async () => {
+  categories.mockResolvedValue([
+    { id: 'a', name: 'Coffee', type: 'Expense', archived: false },
+  ]);
+  tags.mockResolvedValue([{ name: 'Work' }]);
+
+  const response = await rpc('initialize', {
+    protocolVersion: '2025-03-26',
+    capabilities: {},
+    clientInfo: { name: 'test', version: '1' },
+  });
+  const { result } = await response.json();
+  const context = await call('get_app_context');
+
+  expect(result.instructions).toContain('no separate accounts');
+  expect(context.instructions).toBe(result.instructions);
+  expect(context.categories.Expense).toContain('rent');
+  expect(context.customCategories[0].key).toBe('custom:a');
+  expect(context.tags).toEqual(['Work']);
+  expect(context.currency).toBe('EUR');
+
+  for (const query of [categories, tags]) {
+    expect(query).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: grant.subject } }),
+    );
+  }
+
+  expect(findMany).not.toHaveBeenCalled();
+});
+
+it('includes unrevealed expenses in app totals only', async () => {
+  const visible = {
+    type: 'Expense',
+    category: 'rent',
+    amountDefaultCurrency: 3,
+  };
+  const hidden = { type: 'Expense', amountDefaultCurrency: 2 };
+
+  findMany.mockImplementation(({ where }) =>
+    where.AND ? [visible] : [visible, hidden],
+  );
+
+  const balance = await call('get_balance');
+  const summary = await call('get_summary', period);
+  const filtered = await call('get_summary', { ...period, category: 'rent' });
+
+  expect(balance).toMatchObject({ initialAmount: '10.00', balance: '5.00' });
+  expect(summary).toMatchObject({ expenses: '5.00', scope: 'all' });
+  expect(filtered).toMatchObject({ expenses: '3.00', scope: 'visible' });
+
+  for (const [query] of findMany.mock.calls.slice(0, 2)) {
+    expect(query.where.userId).toBe(grant.subject);
+    expect(query.select).toMatchObject({
+      category: false,
+      text: false,
+      date: false,
+    });
+  }
+});
+
+it('limits breakdowns, lists and forecasts to visible owner data', async () => {
   const summary = await call('get_summary', period);
   const balance = await call('get_balance');
   const stats = await call('get_category_stats', period);
@@ -148,7 +217,7 @@ it('scopes every report to visible owner data', async () => {
   expect(forecast.monthlyAverage).toBe('0.25');
   expect(findMany).toHaveBeenCalledTimes(6);
 
-  for (const [query] of findMany.mock.calls) {
+  for (const [query] of findMany.mock.calls.slice(2)) {
     expect(query.where).toMatchObject({
       userId: grant.subject,
       AND: [

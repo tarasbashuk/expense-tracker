@@ -59,6 +59,9 @@ export async function readReport(
   const forecast = report === 'get_monthly_forecast';
   const recurring = report === 'get_recurring_transactions';
   const list = report === 'get_transactions';
+  const appTotals =
+    report === 'get_balance' || (report === 'get_summary' && !filters.category);
+  const grouped = forecast || report === 'get_category_stats';
   const limit = filters.limit ?? 50;
   const offset = filters.offset ?? 0;
   const excluded = [IncomeCategory.CreditReceived, ExpenseCategory.CCRepayment];
@@ -78,7 +81,7 @@ export async function readReport(
       date,
       type: forecast || recurring ? 'Expense' : filters.type,
       category: { equals: filters.category, notIn: excluded },
-      AND: [visibleTransactions()],
+      ...(!appTotals && { AND: [visibleTransactions()] }),
       ...(recurring && {
         isRecurring: true,
         OR: [
@@ -93,7 +96,7 @@ export async function readReport(
     },
     select: {
       amountDefaultCurrency: true,
-      category: true,
+      category: !appTotals,
       type: true,
       text: list || recurring,
       amount: list || recurring,
@@ -140,9 +143,12 @@ export async function readReport(
 
   for (const row of rows) {
     const amount = new Decimal(decode(row.amountDefaultCurrency));
-    const label = row.type + '/' + row.category;
 
-    groups.set(label, amount.plus(groups.get(label) ?? 0));
+    if (grouped) {
+      const label = row.type + '/' + row.category;
+
+      groups.set(label, amount.plus(groups.get(label) ?? 0));
+    }
 
     if (row.type === 'Income') {
       income = income.plus(amount);
@@ -157,12 +163,17 @@ export async function readReport(
     const initial =
       settings.initialAmount == null ? 0 : decode(settings.initialAmount);
 
-    return { currency, balance: net.plus(initial).toFixed(2) };
+    return {
+      currency,
+      initialAmount: new Decimal(initial).toFixed(2),
+      balance: net.plus(initial).toFixed(2),
+    };
   }
 
   if (report === 'get_summary') {
     return {
       currency,
+      scope: appTotals ? 'all' : 'visible',
       income: income.toFixed(2),
       expenses: expenses.toFixed(2),
       net: net.toFixed(2),
