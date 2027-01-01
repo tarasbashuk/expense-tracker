@@ -1,3 +1,4 @@
+export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -7,6 +8,8 @@ import { processYearlyReportForUsers } from './processYearlyReport';
 
 export async function GET(request: NextRequest) {
   try {
+    const deadline = Date.now() + maxDuration * 1000 - 15000;
+
     Sentry.captureMessage('Yearly report cron job started', 'info');
 
     // Verify secret key for security
@@ -26,12 +29,18 @@ export async function GET(request: NextRequest) {
         settings: {
           select: {
             defaultCurrency: true,
+            language: true,
+            encryptData: true,
+            creditCardTrackingEnabled: true,
           },
         },
       },
     });
 
-    const { reportsSent, year } = await processYearlyReportForUsers(users);
+    const { reportsSent, year } = await processYearlyReportForUsers(
+      users,
+      deadline,
+    );
 
     Sentry.captureMessage(
       `Yearly report processed. Reports sent: ${reportsSent.length}`,
@@ -53,4 +62,3 @@ export async function GET(request: NextRequest) {
     );
   }
 }
-

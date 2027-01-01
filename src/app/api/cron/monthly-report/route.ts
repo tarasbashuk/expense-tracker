@@ -219,7 +219,10 @@ export async function GET(request: NextRequest) {
           'info',
         );
 
-        const yearlyResult = await processYearlyReportForUsers(users);
+        const yearlyResult = await processYearlyReportForUsers(
+          users,
+          analysisDeadline,
+        );
 
         Sentry.captureMessage(
           `Yearly report processed. Reports sent: ${yearlyResult.reportsSent.length}`,
