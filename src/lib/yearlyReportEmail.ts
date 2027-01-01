@@ -23,6 +23,9 @@ interface YearlyReportData {
   userName: string;
   year: string;
   totalTransactions: number;
+  totalDonations: number;
+  donationCount: number;
+  overview: string | null;
   totalExpenses: number;
   totalIncomes: number;
   avgExpensesPerMonth: number;
@@ -53,7 +56,8 @@ export async function sendYearlyReportEmail(data: YearlyReportData) {
 
   // Use user's default currency with fallback to EUR
   const currency = data.defaultCurrency || Currency.EUR;
-  const formatCurrencyForEmail = (amount: number) => formatCurrency(amount, currency);
+  const formatCurrencyForEmail = (amount: number) =>
+    formatCurrency(amount, currency);
 
   const htmlContent = `
 <!DOCTYPE html>
@@ -97,7 +101,7 @@ export async function sendYearlyReportEmail(data: YearlyReportData) {
         }
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 20px;
             margin-bottom: 30px;
         }
@@ -242,7 +246,7 @@ export async function sendYearlyReportEmail(data: YearlyReportData) {
     <div class="container">
         <div class="header">
             <h1>📅 Yearly Report ${data.year}</h1>
-            <p>Hello ${data.userName}! Here's your financial summary for the year</p>
+            <p>Hello ${escapeHtml(data.userName)}! Here's your financial summary for the year</p>
         </div>
 
         <div class="highlight-box">
@@ -267,11 +271,18 @@ export async function sendYearlyReportEmail(data: YearlyReportData) {
                 <div class="sub-value">Avg: ${formatCurrencyForEmail(data.avgExpensesPerMonth)}/month</div>
             </div>
             <div class="stat-card">
+                <h3>Total Donations</h3>
+                <div class="value">${formatCurrencyForEmail(data.totalDonations)}</div>
+                <div class="sub-value">Donations: ${data.donationCount}</div>
+            </div>
+            <div class="stat-card">
                 <h3>Transactions</h3>
                 <div class="value">${data.totalTransactions}</div>
                 <div class="sub-value">Throughout ${data.year}</div>
             </div>
         </div>
+
+        ${data.overview ? `<div class="section"><h2>✨ AI Year in Review</h2><p>${escapeHtml(data.overview)}</p></div>` : ''}
 
         ${
           data.incomeCategories.length > 0
@@ -329,13 +340,13 @@ export async function sendYearlyReportEmail(data: YearlyReportData) {
           data.topIncomes.length > 0
             ? `
         <div class="section">
-            <h2>🏆 Top 10 Incomes</h2>
+            <h2>🏆 Largest Income by Category (Top ${data.topIncomes.length})</h2>
             ${data.topIncomes
               .map(
                 (income) => `
                 <div class="transaction-item">
                     <div class="transaction-text">
-                        <div style="font-weight: 600; margin-bottom: 4px;">${income.text}</div>
+                        <div style="font-weight: 600; margin-bottom: 4px;">${escapeHtml(income.text)}</div>
                         <div style="color: #6c757d; font-size: 13px;">${escapeHtml(data.incomeCategoriesMap[income.category] || income.category)} • ${income.date.toLocaleDateString(
                           'en-US',
                           {
@@ -359,13 +370,13 @@ export async function sendYearlyReportEmail(data: YearlyReportData) {
           data.topExpenses.length > 0
             ? `
         <div class="section">
-            <h2>💳 Top 10 Expenses</h2>
+            <h2>💳 Largest Expenses by Category (Top ${data.topExpenses.length})</h2>
             ${data.topExpenses
               .map(
                 (expense) => `
                 <div class="transaction-item">
                     <div class="transaction-text">
-                        <div style="font-weight: 600; margin-bottom: 4px;">${expense.text}</div>
+                        <div style="font-weight: 600; margin-bottom: 4px;">${escapeHtml(expense.text)}</div>
                         <div style="color: #6c757d; font-size: 13px;">${escapeHtml(data.expenseCategoriesMap[expense.category] || expense.category)} • ${expense.date.toLocaleDateString(
                           'en-US',
                           {
@@ -410,4 +421,3 @@ export async function sendYearlyReportEmail(data: YearlyReportData) {
     console.error(`Failed to send yearly report to ${data.userEmail}:`, error);
   }
 }
-

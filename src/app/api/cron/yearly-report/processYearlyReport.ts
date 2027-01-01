@@ -1,10 +1,21 @@
+import { clerkClient } from '@clerk/nextjs/server';
+import { getYearlyOverview } from '@/lib/yearlyOverview';
+import {
+  getReportTransactions,
+  decodeReportTransactions,
+} from '@/lib/monthlyReport/data';
+import { ExpenseCategory } from '@/constants/types';
 import { isVisible } from '@/lib/surprises';
 import { customCategoryLabels } from '@/lib/customCategoryLabels';
 import { db } from '@/lib/db';
 import { startOfYear, endOfYear, subYears } from 'date-fns';
 import * as Sentry from '@sentry/nextjs';
 import { sendYearlyReportEmail } from '@/lib/yearlyReportEmail';
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/constants/constants';
+import {
+  EXPENSE_CATEGORIES,
+  INCOME_CATEGORIES,
+  isCreditCardCategory,
+} from '@/constants/constants';
 import { TransactionType, Currency } from '@prisma/client';
 
 interface User {
@@ -14,10 +25,68 @@ interface User {
   lastName: string | null;
   settings: {
     defaultCurrency: Currency | null;
+    language: string | null;
+    encryptData: boolean | null;
+    creditCardTrackingEnabled: boolean;
   } | null;
 }
 
-export async function processYearlyReportForUsers(users: User[]) {
+function summarizeCategories(
+  rows: { category: string; amountDefaultCurrency: number }[],
+) {
+  const groups = new Map<string, { total: number; count: number }>();
+
+  for (const row of rows) {
+    const group = groups.get(row.category) ?? { total: 0, count: 0 };
+
+    group.total += row.amountDefaultCurrency;
+    group.count++;
+    groups.set(row.category, group);
+  }
+
+  return Array.from(groups, ([category, group]) => ({
+    category,
+    ...group,
+    avgPerMonth: group.total / 12,
+  })).sort((a, b) => b.total - a.total);
+}
+
+function labeledCategories(
+  rows: ReturnType<typeof summarizeCategories>,
+  labels: Record<string, string>,
+) {
+  return rows.map(({ category, total, count }) => ({
+    category: labels[category] ?? category,
+    total,
+    count,
+  }));
+}
+
+function largestByCategory<
+  T extends { category: string; amountDefaultCurrency: number },
+>(rows: T[]) {
+  const largest = new Map<string, T>();
+
+  for (const row of rows) {
+    const previous = largest.get(row.category);
+
+    if (
+      !previous ||
+      row.amountDefaultCurrency > previous.amountDefaultCurrency
+    ) {
+      largest.set(row.category, row);
+    }
+  }
+
+  return [...largest.values()]
+    .sort((a, b) => b.amountDefaultCurrency - a.amountDefaultCurrency)
+    .slice(0, 10);
+}
+
+export async function processYearlyReportForUsers(
+  users: User[],
+  deadline: number,
+) {
   const today = new Date();
   const lastYear = subYears(today, 1);
   const lastYearStart = startOfYear(lastYear);
@@ -28,7 +97,7 @@ export async function processYearlyReportForUsers(users: User[]) {
   for (const user of users) {
     try {
       // Get user's transactions for last year
-      const transactions = await db.transaction.findMany({
+      const rows = await db.transaction.findMany({
         where: {
           userId: user.clerkUserId,
           date: {
@@ -36,10 +105,11 @@ export async function processYearlyReportForUsers(users: User[]) {
             lte: lastYearEnd,
           },
         },
-        orderBy: {
-          amountDefaultCurrency: 'desc',
-        },
       });
+      const transactions = getReportTransactions(
+        rows,
+        user.settings?.creditCardTrackingEnabled ?? false,
+      );
 
       if (transactions.length === 0) {
         console.log(
@@ -48,13 +118,19 @@ export async function processYearlyReportForUsers(users: User[]) {
         continue;
       }
 
-      // Calculate statistics (excluding CCRepayment and CreditReceived)
-      const expenses = transactions.filter(
-        (t) => t.type === TransactionType.Expense && t.category !== 'CCRepayment',
+      const encrypted = Boolean(user.settings?.encryptData);
+      const account = encrypted
+        ? await (await clerkClient()).users.getUser(user.clerkUserId)
+        : null;
+      const entries = decodeReportTransactions(
+        transactions.filter((t) => !isCreditCardCategory(t.category)),
+        encrypted,
+        account?.primaryEmailAddressId,
       );
-      const incomes = transactions.filter(
-        (t) => t.type === TransactionType.Income && t.category !== 'CreditReceived',
+      const expenses = entries.filter(
+        (t) => t.type === TransactionType.Expense,
       );
+      const incomes = entries.filter((t) => t.type === TransactionType.Income);
 
       const totalExpenses = expenses.reduce(
         (sum, t) => sum + t.amountDefaultCurrency,
@@ -69,87 +145,50 @@ export async function processYearlyReportForUsers(users: User[]) {
       const avgExpensesPerMonth = totalExpenses / 12;
       const avgIncomesPerMonth = totalIncomes / 12;
 
-      // Group expenses by category
       const visibleExpenses = expenses.filter(isVisible);
       const visibleIncomes = incomes.filter(isVisible);
-      const expensesByCategory = visibleExpenses.reduce(
-        (acc, t) => {
-          const category = t.category;
-          if (!acc[category]) {
-            acc[category] = { total: 0, count: 0 };
-          }
-          acc[category].total += t.amountDefaultCurrency;
-          acc[category].count += 1;
-
-          return acc;
-        },
-        {} as Record<string, { total: number; count: number }>,
+      const expenseCategories = summarizeCategories(visibleExpenses);
+      const incomeCategories = summarizeCategories(visibleIncomes);
+      const donations = expenseCategories.find(
+        (row) => row.category === ExpenseCategory.Donations,
       );
-
-      // Group incomes by category
-      const incomesByCategory = visibleIncomes.reduce(
-        (acc, t) => {
-          const category = t.category;
-          if (!acc[category]) {
-            acc[category] = { total: 0, count: 0 };
-          }
-          acc[category].total += t.amountDefaultCurrency;
-          acc[category].count += 1;
-
-          return acc;
-        },
-        {} as Record<string, { total: number; count: number }>,
-      );
-
-      // Convert to arrays and sort by total amount
-      const expenseCategories = Object.entries(expensesByCategory)
-        .map(([category, data]) => ({
-          category,
-          total: data.total,
-          count: data.count,
-          avgPerMonth: data.total / 12,
-        }))
-        .sort((a, b) => b.total - a.total);
-
-      const incomeCategories = Object.entries(incomesByCategory)
-        .map(([category, data]) => ({
-          category,
-          total: data.total,
-          count: data.count,
-          avgPerMonth: data.total / 12,
-        }))
-        .sort((a, b) => b.total - a.total);
-
-      // Top 10 expenses by amount
-      const topExpenses = visibleExpenses
-        .slice(0, 10)
-        .map((t) => ({
-          text: t.text,
-          amountDefaultCurrency: t.amountDefaultCurrency,
-          currency: t.currency,
-          date: t.date,
-          category: t.category,
-        }));
-
-      // Top 10 incomes by amount
-      const topIncomes = visibleIncomes.slice(0, 10).map((t) => ({
-        text: t.text,
-        amountDefaultCurrency: t.amountDefaultCurrency,
-        currency: t.currency,
-        date: t.date,
-        category: t.category,
-      }));
-
       const categoryLabels = await customCategoryLabels(
         user.clerkUserId,
-        transactions.filter(isVisible),
+        entries.filter(isVisible),
       );
+      const expenseCategoriesMap = { ...EXPENSE_CATEGORIES, ...categoryLabels };
+      const incomeCategoriesMap = { ...INCOME_CATEGORIES, ...categoryLabels };
+      const year = String(lastYear.getFullYear());
+      const overview =
+        visibleExpenses.length || visibleIncomes.length
+          ? await getYearlyOverview(
+              {
+                year,
+                currency: user.settings?.defaultCurrency ?? Currency.EUR,
+                totalExpenses,
+                totalIncomes,
+                expenses: labeledCategories(
+                  expenseCategories,
+                  expenseCategoriesMap,
+                ),
+                incomes: labeledCategories(
+                  incomeCategories,
+                  incomeCategoriesMap,
+                ),
+              },
+              user.settings?.language ?? 'ENG',
+              deadline,
+            )
+          : null;
 
       // Send yearly report email
       await sendYearlyReportEmail({
         userEmail: user.email,
         userName: user.firstName || user.email,
-        year: lastYear.getFullYear().toString(),
+        year,
+        overview,
+        totalDonations: donations?.total ?? 0,
+        donationCount: donations?.count ?? 0,
         totalTransactions: transactions.length,
         totalExpenses,
         totalIncomes,
@@ -157,10 +196,10 @@ export async function processYearlyReportForUsers(users: User[]) {
         avgIncomesPerMonth,
         expenseCategories,
         incomeCategories,
-        topExpenses,
-        topIncomes,
-        expenseCategoriesMap: { ...EXPENSE_CATEGORIES, ...categoryLabels },
-        incomeCategoriesMap: { ...INCOME_CATEGORIES, ...categoryLabels },
+        topExpenses: largestByCategory(visibleExpenses),
+        topIncomes: largestByCategory(visibleIncomes),
+        expenseCategoriesMap,
+        incomeCategoriesMap,
         defaultCurrency: user.settings?.defaultCurrency ?? undefined,
       });
 
